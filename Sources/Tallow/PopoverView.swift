@@ -39,7 +39,6 @@ struct PopoverView: View {
       .padding(20)
       .frame(width: 340)
     }
-    .tint(Self.ember)
   }
 
   private var header: some View {
@@ -49,7 +48,7 @@ struct PopoverView: View {
           .font(.callout)
           .foregroundStyle(.secondary)
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-          Text("\(Int(engine.shown.rounded()))")
+          Text(String(Int(engine.shown.rounded())))
             .font(.system(size: 52, weight: .light))
             .contentTransition(.numericText())
           Text("K")
@@ -62,6 +61,7 @@ struct PopoverView: View {
       Toggle("Tallow", isOn: $engine.enabled)
         .toggleStyle(.switch)
         .labelsHidden()
+        .tint(Self.ember)
     }
   }
 
@@ -70,13 +70,12 @@ struct PopoverView: View {
       HStack {
         Text("\(phaseName) color")
         Spacer()
-        Text("\(Int(phaseKelvin.wrappedValue.rounded()))K")
+        Text(String(Int(phaseKelvin.wrappedValue.rounded())) + "K")
           .foregroundStyle(.secondary)
           .monospacedDigit()
       }
       .font(.callout)
-      Slider(value: phaseKelvin, in: 1000...6500, step: 100)
-        .accessibilityLabel("\(phaseName) color")
+      WarmthSlider(kelvin: phaseKelvin, label: "\(phaseName) color")
     }
   }
 
@@ -96,6 +95,8 @@ struct PopoverView: View {
         }
       }
       .buttonStyle(.glass)
+      .buttonBorderShape(.capsule)
+      .controlSize(.large)
       if engine.pausedUntil != nil {
         Button("Resume now") { engine.pause(until: nil) }
           .buttonStyle(.plain)
