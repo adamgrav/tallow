@@ -4,6 +4,7 @@ import TallowCore
 /// What the menu-bar icon opens: the color now, today's sun, and ways to pause.
 struct PopoverView: View {
   @Bindable var engine: Engine
+  var openSettings: () -> Void
   var quit: () -> Void
 
   static let ember = Color(red: 0.88, green: 0.54, blue: 0.29)
@@ -29,6 +30,8 @@ struct PopoverView: View {
         pause
         Divider()
         HStack {
+          Button("Settings…", action: openSettings)
+            .buttonStyle(.plain)
           Spacer()
           Button("Quit Tallow", action: quit)
             .buttonStyle(.plain)

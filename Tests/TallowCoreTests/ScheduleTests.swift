@@ -79,3 +79,23 @@ import Testing
     #expect(s.target(at: at("20:00")).kelvin == 3400)
   }
 }
+
+@Suite struct SettingsTests {
+  @Test func missingKeysKeepTheirDefaults() throws {
+    let saved = Data(#"{"sunset": 3900, "wake": 420}"#.utf8)
+    let settings = try JSONDecoder().decode(Settings.self, from: saved)
+    #expect(settings.sunset == 3900)
+    #expect(settings.wake == 420)
+    #expect(settings.bedtime == Settings().bedtime)
+    #expect(settings.location == nil)
+  }
+
+  @Test func roundTrips() throws {
+    var settings = Settings()
+    settings.location = Coordinate(latitude: 1, longitude: 2)
+    settings.placeName = "Somewhere"
+    settings.fastTransitions = true
+    let data = try JSONEncoder().encode(settings)
+    #expect(try JSONDecoder().decode(Settings.self, from: data) == settings)
+  }
+}

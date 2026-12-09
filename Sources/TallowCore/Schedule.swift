@@ -13,8 +13,26 @@ public struct Settings: Codable, Equatable, Sendable {
   public var fastTransitions = false
   /// Without a place, the sun is taken to set at 19:00 and rise at 07:00.
   public var location: Coordinate?
+  /// What the place is called, for showing; it doesn't affect the schedule.
+  public var placeName: String?
 
   public init() {}
+
+  /// Missing keys keep their defaults, so settings saved by an older Tallow still load.
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    let d = Settings()
+    daytime = try c.decodeIfPresent(Double.self, forKey: .daytime) ?? d.daytime
+    sunset = try c.decodeIfPresent(Double.self, forKey: .sunset) ?? d.sunset
+    bedtime = try c.decodeIfPresent(Double.self, forKey: .bedtime) ?? d.bedtime
+    wake = try c.decodeIfPresent(Int.self, forKey: .wake) ?? d.wake
+    sleepInOnWeekends =
+      try c.decodeIfPresent(Bool.self, forKey: .sleepInOnWeekends) ?? d.sleepInOnWeekends
+    fastTransitions =
+      try c.decodeIfPresent(Bool.self, forKey: .fastTransitions) ?? d.fastTransitions
+    location = try c.decodeIfPresent(Coordinate.self, forKey: .location)
+    placeName = try c.decodeIfPresent(String.self, forKey: .placeName)
+  }
 }
 
 public enum Phase: Equatable, Sendable {

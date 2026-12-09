@@ -13,12 +13,13 @@ Tallow warms a Mac's screen after sunset: an open-source replacement for f.lux, 
 
 - `Sources/TallowCore/`: everything that doesn't touch the system: color temperature, the sun, the schedule and transfer tables. Deterministic and tested.
 - `Sources/TallowDisplay/`: reading, writing and restoring the displays' transfer tables.
-- `Sources/Tallow/`: the app. `Engine` keeps the displays at the schedule's color, fades between colors and reapplies after wake or a display change; `PopoverView` and `SunCurve` are the menu-bar popover; `Preferences` stores settings and imports f.lux's once.
+- `Sources/Tallow/`: the app. `Engine` keeps the displays at the schedule's color, fades between colors and reapplies after wake or a display change; `PopoverView`, `SunCurve` and `WarmthSlider` make the menu-bar popover, and `SettingsView` the settings window; `Preferences` stores settings and imports f.lux's once.
 - `App/Info.plist`: the bundle's plist. `just app` builds `.build/Tallow.app`, signed ad hoc unless `TALLOW_SIGNING_IDENTITY` names an identity; `just run` also opens it.
 
 ## Code
 
 - swift-format's defaults: two-space indents, 100 columns.
+- No SwiftUI macros (`@State`, `@Entry`, `@Previewable`): their compiler plugin ships only with Xcode, so the Nix toolchain can't expand them. Keep view state in `@Observable` models; Observation's macros come with the toolchain.
 - Work out color in linear light and step temperatures in mireds; transfer tables hold encoded values.
 - An idle Tallow should use no CPU and wake rarely: the engine checks the schedule twice a minute and runs a frame timer only while fading. The popover's views exist only while it's open.
 - f.lux was studied for behavior only: which system calls it makes and when. Don't port or paraphrase its code.
