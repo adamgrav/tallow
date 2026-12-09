@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 import TallowDisplay
 
@@ -28,6 +29,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     popover.appearance = NSAppearance(named: .darkAqua)
     popover.delegate = self
     engine.start()
+    followShortcutsSetting()
+  }
+
+  private let hotKeys = HotKeys()
+
+  /// The shortcuts, and what the settings window lists.
+  static func shortcuts(for engine: Engine) -> [HotKeys.Shortcut] {
+    [
+      .init(keys: "⌃⌥⌘T", keyCode: kVK_ANSI_T) { engine.enabled.toggle() },
+      .init(keys: "⌃⌥⌘P", keyCode: kVK_ANSI_P) { engine.togglePause() },
+      .init(keys: "⌃⌥⌘↓", keyCode: kVK_DownArrow) { engine.nudge(by: -100) },
+      .init(keys: "⌃⌥⌘↑", keyCode: kVK_UpArrow) { engine.nudge(by: 100) },
+    ]
+  }
+
+  private func applyShortcuts() {
+    if engine.settings.shortcuts {
+      engine.takenShortcuts = hotKeys.register(Self.shortcuts(for: engine))
+    } else {
+      hotKeys.unregister()
+      engine.takenShortcuts = []
+    }
+  }
+
+  /// Registers or drops the shortcuts whenever the setting changes. Observation reports one
+  /// change at a time, so this re-arms itself.
+  private func followShortcutsSetting() {
+    applyShortcuts()
+    withObservationTracking {
+      _ = engine.settings.shortcuts
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.followShortcutsSetting() }
+    }
   }
 
   func applicationWillTerminate(_ notification: Notification) {

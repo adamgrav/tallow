@@ -19,6 +19,10 @@ final class Engine {
   private(set) var pausedApps: Set<String> = Preferences.pausedApps()
   /// The app someone was last using: clicking the menu bar doesn't change it.
   private(set) var lastApp: NSRunningApplication?
+  /// Whether that app is full screen.
+  private(set) var fullScreen = false
+  /// Shortcuts another app already holds, so ours couldn't be registered.
+  var takenShortcuts: [String] = []
 
   /// The color on screen now, which trails `target` while fading.
   private(set) var shown = ColorTemperature.neutral
@@ -48,6 +52,7 @@ final class Engine {
     if let app = lastApp, let id = app.bundleIdentifier, pausedApps.contains(id) {
       return "Paused for \(app.localizedName ?? id)"
     }
+    if settings.pauseInFullScreen, fullScreen { return "Paused for full screen" }
     return nil
   }
 
@@ -57,6 +62,7 @@ final class Engine {
 
   func start() {
     lastApp = NSWorkspace.shared.frontmostApplication
+    fullScreen = Spaces.isFullScreenInFront
     captureBaselines()
     observe()
     update(over: 2)
@@ -70,6 +76,16 @@ final class Engine {
   func pause(until date: Date?) {
     pausedUntil = date
     update(over: 1)
+  }
+
+  /// Pauses for an hour, or resumes if paused.
+  func togglePause() {
+    pause(until: pausedUntil == nil ? .now.addingTimeInterval(3600) : nil)
+  }
+
+  /// Warms (negative) or cools the color of the part of the day we're in.
+  func nudge(by delta: Double) {
+    settings.nudge(target.phase, by: delta)
   }
 
   func togglePauseForLastApp() {
@@ -216,6 +232,17 @@ final class Engine {
             return
           }
           self.lastApp = app
+          self.fullScreen = Spaces.isFullScreenInFront
+          self.update(over: 1)
+        }
+      },
+      // Entering or leaving full screen moves to another space without changing apps.
+      workspace.addObserver(
+        forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, self.fullScreen != Spaces.isFullScreenInFront else { return }
+          self.fullScreen.toggle()
           self.update(over: 1)
         }
       },

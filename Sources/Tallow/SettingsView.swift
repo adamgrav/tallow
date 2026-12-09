@@ -147,6 +147,24 @@ struct SettingsView: View {
     .frame(maxWidth: .infinity)
   }
 
+  private var shortcutList: some View {
+    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+      ForEach(
+        [
+          ("⌃⌥⌘T", "Turn on or off"), ("⌃⌥⌘P", "Pause for an hour"),
+          ("⌃⌥⌘↓", "Warmer"), ("⌃⌥⌘↑", "Cooler"),
+        ], id: \.0
+      ) { keys, action in
+        GridRow {
+          Text(keys).monospaced()
+          Text(engine.takenShortcuts.contains(keys) ? "\(action): taken by another app" : action)
+        }
+      }
+    }
+    .font(.caption)
+    .foregroundStyle(.secondary)
+  }
+
   private var switches: some View {
     VStack(alignment: .leading, spacing: 12) {
       row("Sleep in on weekends") {
@@ -160,6 +178,15 @@ struct SettingsView: View {
         Text(loginMessage)
           .font(.caption)
           .foregroundStyle(.secondary)
+      }
+      row("Pause in full-screen apps") {
+        Toggle("Pause in full-screen apps", isOn: $engine.settings.pauseInFullScreen)
+      }
+      row("Keyboard shortcuts") {
+        Toggle("Keyboard shortcuts", isOn: $engine.settings.shortcuts)
+      }
+      if engine.settings.shortcuts {
+        shortcutList
       }
     }
     .toggleStyle(.switch)

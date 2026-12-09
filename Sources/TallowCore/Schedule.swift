@@ -11,6 +11,10 @@ public struct Settings: Codable, Equatable, Sendable {
   public var sleepInOnWeekends = false
   /// Change color at sunset and bedtime in one step, rather than fading with the sun.
   public var fastTransitions = false
+  /// Show true color while the app in front is full screen, for films and games.
+  public var pauseInFullScreen = false
+  /// Turn on and off, pause, and warm or cool the screen from the keyboard.
+  public var shortcuts = true
   /// Without a place, the sun is taken to set at 19:00 and rise at 07:00.
   public var location: Coordinate?
   /// What the place is called, for showing; it doesn't affect the schedule.
@@ -32,9 +36,31 @@ public struct Settings: Codable, Equatable, Sendable {
       try c.decodeIfPresent(Bool.self, forKey: .sleepInOnWeekends) ?? d.sleepInOnWeekends
     fastTransitions =
       try c.decodeIfPresent(Bool.self, forKey: .fastTransitions) ?? d.fastTransitions
+    pauseInFullScreen =
+      try c.decodeIfPresent(Bool.self, forKey: .pauseInFullScreen) ?? d.pauseInFullScreen
+    shortcuts = try c.decodeIfPresent(Bool.self, forKey: .shortcuts) ?? d.shortcuts
     location = try c.decodeIfPresent(Coordinate.self, forKey: .location)
     placeName = try c.decodeIfPresent(String.self, forKey: .placeName)
     placeSource = try? c.decodeIfPresent(PlaceSource.self, forKey: .placeSource)
+  }
+}
+
+extension Settings {
+  /// The color chosen for a part of the day.
+  public static func color(for phase: Phase) -> WritableKeyPath<Settings, Double> {
+    switch phase {
+    case .day: \.daytime
+    case .sunset: \.sunset
+    case .bedtime: \.bedtime
+    }
+  }
+
+  /// Warms (negative) or cools the color of `phase` in steps of `delta`, within what a
+  /// display can show.
+  public mutating func nudge(_ phase: Phase, by delta: Double) {
+    let key = Self.color(for: phase)
+    let stepped = ((self[keyPath: key] + delta) / abs(delta)).rounded() * abs(delta)
+    self[keyPath: key] = min(max(stepped, ColorTemperature.warmest), ColorTemperature.neutral)
   }
 }
 

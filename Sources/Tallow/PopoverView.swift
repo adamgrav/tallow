@@ -119,11 +119,7 @@ struct PopoverView: View {
 
   /// The slider edits the color of the part of the day we're in, as f.lux's does.
   private var phaseKelvin: Binding<Double> {
-    switch engine.target.phase {
-    case .day: $engine.settings.daytime
-    case .sunset: $engine.settings.sunset
-    case .bedtime: $engine.settings.bedtime
-    }
+    $engine.settings[dynamicMember: Settings.color(for: engine.target.phase)]
   }
 
   private var status: String {
