@@ -14,7 +14,7 @@ Tallow warms a Mac's screen after sunset: an open-source replacement for f.lux, 
 - `Sources/TallowCore/`: everything that doesn't touch the system: color temperature, the sun, the schedule and transfer tables. Deterministic and tested.
 - `Sources/TallowDisplay/`: reading, writing and restoring the displays' transfer tables.
 - `Sources/Tallow/`: the app. `Engine` keeps the displays at the schedule's color, fades between colors and reapplies after wake or a display change; `PopoverView`, `SunCurve` and `WarmthSlider` make the menu-bar popover, and `SettingsView` the settings window; `Preferences` stores settings and imports f.lux's once.
-- `App/Info.plist`: the bundle's plist. `just app` builds `.build/Tallow.app`, signed ad hoc unless `TALLOW_SIGNING_IDENTITY` names an identity; `just run` also opens it.
+- `App/Info.plist`: the bundle's plist. `just app` builds `.build/Tallow.app`, signed ad hoc unless `TALLOW_SIGNING_IDENTITY` names an identity, set in the environment or an untracked `.env`; `just run` also opens it.
 
 ## Code
 

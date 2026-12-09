@@ -1,4 +1,4 @@
-set dotenv-load := false
+set dotenv-load := true
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # Show available recipes
