@@ -13,6 +13,8 @@ public struct Settings: Codable, Equatable, Sendable {
   public var fastTransitions = false
   /// Show true color while the app in front is full screen, for films and games.
   public var pauseInFullScreen = false
+  /// Switch the Mac to Dark at sunset and back to Light in the morning.
+  public var darkAtNight = false
   /// Turn on and off, pause, and warm or cool the screen from the keyboard.
   public var shortcuts = true
   /// Without a place, the sun is taken to set at 19:00 and rise at 07:00.
@@ -39,6 +41,7 @@ public struct Settings: Codable, Equatable, Sendable {
     pauseInFullScreen =
       try c.decodeIfPresent(Bool.self, forKey: .pauseInFullScreen) ?? d.pauseInFullScreen
     shortcuts = try c.decodeIfPresent(Bool.self, forKey: .shortcuts) ?? d.shortcuts
+    darkAtNight = try c.decodeIfPresent(Bool.self, forKey: .darkAtNight) ?? d.darkAtNight
     location = try c.decodeIfPresent(Coordinate.self, forKey: .location)
     placeName = try c.decodeIfPresent(String.self, forKey: .placeName)
     placeSource = try? c.decodeIfPresent(PlaceSource.self, forKey: .placeSource)

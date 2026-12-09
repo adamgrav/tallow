@@ -179,6 +179,9 @@ struct SettingsView: View {
           .font(.caption)
           .foregroundStyle(.secondary)
       }
+      row("Dark mode at night") {
+        Toggle("Dark mode at night", isOn: $engine.settings.darkAtNight)
+      }
       row("Pause in full-screen apps") {
         Toggle("Pause in full-screen apps", isOn: $engine.settings.pauseInFullScreen)
       }

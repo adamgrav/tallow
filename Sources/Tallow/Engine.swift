@@ -37,6 +37,8 @@ final class Engine {
   @ObservationIgnored private var fade: Fade?
   @ObservationIgnored private var timer: Timer?
   @ObservationIgnored private var observers: [NSObjectProtocol] = []
+  /// Whether the appearance was last set for night; nil until it's next set.
+  @ObservationIgnored private var appearanceNight: Bool?
 
   /// Fast transitions take this long; everything else fades quickly.
   static let fastTransition: TimeInterval = 20
@@ -156,6 +158,19 @@ final class Engine {
     }
   }
 
+  /// Dark from sunset, Light from the morning. It changes only when day turns to night or back,
+  /// so someone who switches by hand keeps their choice until then.
+  private func followAppearance() {
+    guard enabled, settings.darkAtNight else {
+      appearanceNight = nil
+      return
+    }
+    let night = target.phase != .day
+    guard night != appearanceNight else { return }
+    appearanceNight = night
+    if Appearance.isDark != night { Appearance.set(dark: night) }
+  }
+
   /// Turns the screen gray for the effect, or back if Tallow grayed it.
   private func applyGray() {
     if enabled, effect?.grays == true {
@@ -173,6 +188,7 @@ final class Engine {
   private func update(over duration: TimeInterval) {
     target = schedule.target(at: .now)
     expire()
+    followAppearance()
     let to = goal
     if abs(to - shown) < Self.step {
       fade = nil
@@ -209,6 +225,7 @@ final class Engine {
     let before = target.phase
     target = schedule.target(at: .now)
     expire()
+    followAppearance()
     if abs(goal - shown) < Self.step { return settle() }
     let stepped = settings.fastTransitions && target.phase != before
     update(over: stepped ? Self.fastTransition : 2)

@@ -11,8 +11,8 @@ import Testing
     #expect(table.blue == [0, 0, 0])
   }
 
-  @Test func onlyMovieKeepsColor() {
-    #expect(Effect.darkroom.grays)
+  @Test func onlyGrayscaleGrays() {
+    #expect(!Effect.darkroom.grays)
     #expect(Effect.grayscale.grays)
     #expect(!Effect.movie.grays)
   }
