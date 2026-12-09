@@ -12,11 +12,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   private var settingsWindow: NSWindow?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    // Quit and logout restore the displays below; so does a plain `kill`.
-    signal(SIGTERM) { _ in
-      GammaTables.restore()
+    // Quit and logout restore the displays below; so does a plain `kill`. Handled on the main
+    // queue rather than in a signal handler, so stopping can turn a gray screen back.
+    signal(SIGTERM, SIG_IGN)
+    terminate.setEventHandler { [engine] in
+      engine.stop()
       exit(0)
     }
+    terminate.resume()
 
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     item.button?.image = NSImage(
@@ -33,12 +36,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   }
 
   private let hotKeys = HotKeys()
+  private let terminate = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 
   /// The shortcuts, and what the settings window lists.
   static func shortcuts(for engine: Engine) -> [HotKeys.Shortcut] {
     [
       .init(keys: "⌃⌥⌘T", keyCode: kVK_ANSI_T) { engine.enabled.toggle() },
       .init(keys: "⌃⌥⌘P", keyCode: kVK_ANSI_P) { engine.togglePause() },
+      .init(keys: "⌃⌥⌘D", keyCode: kVK_ANSI_D) { engine.toggle(.darkroom) },
       .init(keys: "⌃⌥⌘↓", keyCode: kVK_DownArrow) { engine.nudge(by: -100) },
       .init(keys: "⌃⌥⌘↑", keyCode: kVK_UpArrow) { engine.nudge(by: 100) },
     ]

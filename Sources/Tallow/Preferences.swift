@@ -29,6 +29,12 @@ enum Preferences {
     defaults.set(plist, forKey: "settings")
   }
 
+  /// Whether Tallow turned the screen gray and hasn't yet turned it back; it outlives a crash.
+  static var grayscaleOwned: Bool {
+    get { defaults.bool(forKey: "grayscaleOwned") }
+    set { defaults.set(newValue, forKey: "grayscaleOwned") }
+  }
+
   static func pausedApps() -> Set<String> {
     Set(defaults.stringArray(forKey: "pausedApps") ?? [])
   }

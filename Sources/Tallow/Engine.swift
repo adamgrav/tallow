@@ -13,8 +13,13 @@ final class Engine {
     }
   }
   var enabled = true {
-    didSet { update(over: 1) }
+    didSet {
+      applyGray()
+      update(over: 1)
+    }
   }
+  private(set) var effect: Effect?
+  private(set) var movieUntil: Date?
   private(set) var pausedUntil: Date?
   private(set) var pausedApps: Set<String> = Preferences.pausedApps()
   /// The app someone was last using: clicking the menu bar doesn't change it.
@@ -60,9 +65,28 @@ final class Engine {
     lastApp?.bundleIdentifier.map(pausedApps.contains) ?? false
   }
 
+  /// What the effect shows, for the popover's status line.
+  var effectStatus: String? {
+    guard enabled, let effect else { return nil }
+    switch effect {
+    case .darkroom: return "Darkroom"
+    case .grayscale: return "Grayscale"
+    case .movie: return movieUntil.map { "Movie until \($0.clockTime)" } ?? "Movie"
+    }
+  }
+
+  /// Starts `effect`, or ends it if it's the one showing.
+  func toggle(_ effect: Effect) {
+    self.effect = self.effect == effect ? nil : effect
+    movieUntil = self.effect == .movie ? .now.addingTimeInterval(Effect.movieLength) : nil
+    applyGray()
+    update(over: 1)
+  }
+
   func start() {
     lastApp = NSWorkspace.shared.frontmostApplication
     fullScreen = Spaces.isFullScreenInFront
+    applyGray()  // Ends a gray screen left behind by a crash.
     captureBaselines()
     observe()
     update(over: 2)
@@ -70,6 +94,8 @@ final class Engine {
 
   func stop() {
     timer?.invalidate()
+    effect = nil
+    applyGray()
     GammaTables.restore()
   }
 
@@ -115,12 +141,38 @@ final class Engine {
 
   // MARK: Driving the displays
 
-  private var goal: Double { pauseReason == nil ? target.kelvin : ColorTemperature.neutral }
+  private var goal: Double {
+    if pauseReason != nil { return ColorTemperature.neutral }
+    if effect == .movie { return max(target.kelvin, Effect.movieWarmest) }
+    return target.kelvin
+  }
+
+  /// Ends a pause or a film whose time is up.
+  private func expire() {
+    if let until = pausedUntil, until <= .now { pausedUntil = nil }
+    if let until = movieUntil, until <= .now {
+      movieUntil = nil
+      effect = nil
+    }
+  }
+
+  /// Turns the screen gray for the effect, or back if Tallow grayed it.
+  private func applyGray() {
+    if enabled, effect?.grays == true {
+      if !Grayscale.isOn {
+        Grayscale.set(true)
+        Preferences.grayscaleOwned = true
+      }
+    } else if Preferences.grayscaleOwned {
+      Grayscale.set(false)
+      Preferences.grayscaleOwned = false
+    }
+  }
 
   /// Recomputes the target and fades to it over `duration`.
   private func update(over duration: TimeInterval) {
     target = schedule.target(at: .now)
-    if let until = pausedUntil, until <= .now { pausedUntil = nil }
+    expire()
     let to = goal
     if abs(to - shown) < Self.step {
       fade = nil
@@ -147,6 +199,7 @@ final class Engine {
 
   /// Between fades: check the schedule twice a minute, and that nothing reset the tables.
   private func settle() {
+    applyGray()
     if !verify() { write() }
     arm(after: 30)
   }
@@ -155,7 +208,7 @@ final class Engine {
     if fade != nil { return advance() }
     let before = target.phase
     target = schedule.target(at: .now)
-    if let until = pausedUntil, until <= .now { pausedUntil = nil }
+    expire()
     if abs(goal - shown) < Self.step { return settle() }
     let stepped = settings.fastTransitions && target.phase != before
     update(over: stepped ? Self.fastTransition : 2)
@@ -173,7 +226,8 @@ final class Engine {
 
   private func tables() -> [(Display, TransferTable)] {
     baselines.map { display, base in
-      (
+      if enabled, effect == .darkroom { return (display, base.darkroom()) }
+      return (
         display,
         base.scaled(by: ColorTemperature.gains(kelvin: shown, primaries: display.primaries))
       )

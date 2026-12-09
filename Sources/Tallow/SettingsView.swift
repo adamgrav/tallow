@@ -151,7 +151,7 @@ struct SettingsView: View {
     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
       ForEach(
         [
-          ("⌃⌥⌘T", "Turn on or off"), ("⌃⌥⌘P", "Pause for an hour"),
+          ("⌃⌥⌘T", "Turn on or off"), ("⌃⌥⌘P", "Pause for an hour"), ("⌃⌥⌘D", "Darkroom"),
           ("⌃⌥⌘↓", "Warmer"), ("⌃⌥⌘↑", "Cooler"),
         ], id: \.0
       ) { keys, action in

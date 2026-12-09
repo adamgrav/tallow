@@ -2,7 +2,7 @@
 
 Tallow warms your Mac's screen after sunset and keeps it warm until you wake up. It's an open-source replacement for f.lux: a small native menu-bar app with no accounts or telemetry.
 
-It's early: the menu-bar app and its settings work, and on first launch it takes its colors, wake time and place from f.lux's settings. Effects such as Darkroom, and releases, are still to come.
+It's early: the menu-bar app and its settings work, and on first launch it takes its colors, wake time and place from f.lux's settings. Releases are still to come.
 
 ## Building
 

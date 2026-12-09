@@ -28,6 +28,7 @@ struct PopoverView: View {
         }
         warmth
         pause
+        effects
         Divider()
         HStack {
           Button("Settings…", action: openSettings)
@@ -122,8 +123,32 @@ struct PopoverView: View {
     $engine.settings[dynamicMember: Settings.color(for: engine.target.phase)]
   }
 
+  private var effects: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("Effects")
+        .font(.callout)
+        .foregroundStyle(.secondary)
+      HStack(spacing: 8) {
+        ForEach(Effect.allCases, id: \.self) { effect in
+          if engine.effect == effect {
+            Button(effect.name) { engine.toggle(effect) }
+              .buttonStyle(.glassProminent)
+              .tint(Self.ember)
+          } else {
+            Button(effect.name) { engine.toggle(effect) }
+              .buttonStyle(.glass)
+          }
+        }
+      }
+      .buttonBorderShape(.capsule)
+      .controlSize(.large)
+      .disabled(!engine.enabled)
+    }
+  }
+
   private var status: String {
     if let reason = engine.pauseReason { return reason }
+    if let effect = engine.effectStatus { return effect }
     let time = { (d: Date) in d.clockTime }
     let schedule = engine.schedule
     switch engine.target.phase {
@@ -136,6 +161,16 @@ struct PopoverView: View {
       return "Daytime"
     case .sunset: return "Sunset · bedtime at \(time(schedule.bedtimeStart(after: .now)))"
     case .bedtime: return "Bedtime · waking at \(time(schedule.nextWake(after: .now)))"
+    }
+  }
+}
+
+extension Effect {
+  var name: String {
+    switch self {
+    case .darkroom: "Darkroom"
+    case .movie: "Movie"
+    case .grayscale: "Grayscale"
     }
   }
 }
