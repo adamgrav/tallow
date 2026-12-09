@@ -60,7 +60,7 @@ struct SettingsView: View {
 
   private func events(now: Date) -> String {
     let schedule = engine.schedule
-    let time = { (d: Date) in d.formatted(date: .omitted, time: .shortened) }
+    let time = { (d: Date) in d.clockTime }
     var parts: [String] = []
     if let place = engine.settings.location {
       if let sun = Sun.riseAndSet(on: now, at: place, calendar: schedule.calendar) {
@@ -122,12 +122,17 @@ struct SettingsView: View {
             .onSubmit(search)
             .disabled(model.searching)
         }
-        if let message = model.placeMessage ?? coordinates {
-          Text(message)
-            .font(.caption)
+        HStack(alignment: .firstTextBaseline) {
+          Button("Use my location", systemImage: "location", action: locate)
+            .buttonStyle(.plain)
+            .foregroundStyle(PopoverView.ember)
+            .disabled(model.searching)
+          Spacer()
+          Text(model.placeMessage ?? placeDescription)
             .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            .multilineTextAlignment(.trailing)
         }
+        .font(.caption)
       }
       row("Transitions") {
         Picker("Transitions", selection: $engine.settings.fastTransitions) {
@@ -189,11 +194,39 @@ struct SettingsView: View {
       })
   }
 
-  private var coordinates: String? {
-    engine.settings.location.map {
-      String(
-        format: "%.2f°%@, %.2f°%@", abs($0.latitude), $0.latitude >= 0 ? "N" : "S",
-        abs($0.longitude), $0.longitude >= 0 ? "E" : "W")
+  /// Where the place came from, and its coordinates.
+  private var placeDescription: String {
+    guard let c = engine.settings.location else { return "None: sunset is taken as 19:00" }
+    let coordinates = String(
+      format: "%.2f°%@, %.2f°%@", abs(c.latitude), c.latitude >= 0 ? "N" : "S",
+      abs(c.longitude), c.longitude >= 0 ? "E" : "W")
+    switch engine.settings.placeSource {
+    case .timeZone: return "From your time zone · \(coordinates)"
+    case .device: return "From Location Services · \(coordinates)"
+    default: return coordinates
+    }
+  }
+
+  private func choose(_ coordinate: Coordinate, name: String?, from source: PlaceSource) {
+    engine.settings.location = coordinate
+    engine.settings.placeName = name
+    engine.settings.placeSource = source
+    model.place = name ?? ""
+    model.placeMessage = nil
+  }
+
+  private func locate() {
+    let model = model
+    model.searching = true
+    model.placeMessage = "Finding your location…"
+    Task {
+      defer { model.searching = false }
+      do {
+        let found = try await DeviceLocator().locate()
+        choose(found.coordinate, name: found.name, from: .device)
+      } catch {
+        model.placeMessage = error.localizedDescription
+      }
     }
   }
 
@@ -211,11 +244,9 @@ struct SettingsView: View {
           return
         }
         let coordinate = item.location.coordinate
-        engine.settings.location = Coordinate(
-          latitude: coordinate.latitude, longitude: coordinate.longitude)
-        engine.settings.placeName = item.name ?? query
-        model.place = engine.settings.placeName ?? query
-        model.placeMessage = nil
+        choose(
+          Coordinate(latitude: coordinate.latitude, longitude: coordinate.longitude),
+          name: item.name ?? query, from: .search)
       } catch {
         model.placeMessage = "Couldn't look up \(query): \(error.localizedDescription)"
       }

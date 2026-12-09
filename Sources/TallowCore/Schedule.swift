@@ -15,6 +15,8 @@ public struct Settings: Codable, Equatable, Sendable {
   public var location: Coordinate?
   /// What the place is called, for showing; it doesn't affect the schedule.
   public var placeName: String?
+  /// Where the place came from; a guess from the time zone follows the Mac when it moves.
+  public var placeSource: PlaceSource?
 
   public init() {}
 
@@ -32,7 +34,19 @@ public struct Settings: Codable, Equatable, Sendable {
       try c.decodeIfPresent(Bool.self, forKey: .fastTransitions) ?? d.fastTransitions
     location = try c.decodeIfPresent(Coordinate.self, forKey: .location)
     placeName = try c.decodeIfPresent(String.self, forKey: .placeName)
+    placeSource = try? c.decodeIfPresent(PlaceSource.self, forKey: .placeSource)
   }
+}
+
+public enum PlaceSource: String, Codable, Sendable {
+  /// The principal city of the Mac's time zone.
+  case timeZone
+  /// Found by name.
+  case search
+  /// Where the Mac is, from Location Services.
+  case device
+  /// Brought over from f.lux.
+  case flux
 }
 
 public enum Phase: Equatable, Sendable {

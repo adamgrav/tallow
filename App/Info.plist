@@ -24,5 +24,9 @@
 	<string>26.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSLocationUsageDescription</key>
+	<string>Tallow uses your location to know when the sun rises and sets.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Tallow uses your location to know when the sun rises and sets.</string>
 </dict>
 </plist>

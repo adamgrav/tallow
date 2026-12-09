@@ -42,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
       rootView: PopoverView(
         engine: engine, openSettings: { [weak self] in self?.openSettings() },
         quit: { NSApp.terminate(nil) }))
+    // Active, so the popover's controls draw as usable rather than dimmed.
+    NSApp.activate()
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
   }
 

@@ -1,7 +1,8 @@
 import Foundation
 import TallowCore
 
-/// Settings in the user's defaults, seeded on first launch from f.lux if it was set up.
+/// Settings in the user's defaults, seeded on first launch from f.lux if it was set up, with
+/// the place guessed from the time zone until someone chooses one.
 enum Preferences {
   private static var defaults: UserDefaults { .standard }
 
@@ -9,11 +10,13 @@ enum Preferences {
     if let stored = defaults.dictionary(forKey: "settings"),
       let data = try? PropertyListSerialization.data(
         fromPropertyList: stored, format: .binary, options: 0),
-      let settings = try? PropertyListDecoder().decode(Settings.self, from: data)
+      var settings = try? PropertyListDecoder().decode(Settings.self, from: data)
     {
+      Places.guessIfUnchosen(&settings)
       return settings
     }
-    let settings = importFlux() ?? Settings()
+    var settings = importFlux() ?? Settings()
+    Places.guessIfUnchosen(&settings)
     save(settings)
     return settings
   }
@@ -53,6 +56,8 @@ enum Preferences {
       Double($0.trimmingCharacters(in: .whitespaces))
     }), parts.count == 2, abs(parts[0]) <= 90, abs(parts[1]) <= 180 {
       settings.location = Coordinate(latitude: parts[0], longitude: parts[1])
+      settings.placeName = flux.string(forKey: "locationTextField")
+      settings.placeSource = .flux
     }
     return settings
   }

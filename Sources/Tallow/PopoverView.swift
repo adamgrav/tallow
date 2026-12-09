@@ -128,7 +128,7 @@ struct PopoverView: View {
 
   private var status: String {
     if let reason = engine.pauseReason { return reason }
-    let time = { (d: Date) in d.formatted(date: .omitted, time: .shortened) }
+    let time = { (d: Date) in d.clockTime }
     let schedule = engine.schedule
     switch engine.target.phase {
     case .day:

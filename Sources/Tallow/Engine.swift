@@ -43,7 +43,7 @@ final class Engine {
   var pauseReason: String? {
     if !enabled { return "Off" }
     if let until = pausedUntil, until > .now {
-      return "Paused until \(until.formatted(date: .omitted, time: .shortened))"
+      return "Paused until \(until.clockTime)"
     }
     if let app = lastApp, let id = app.bundleIdentifier, pausedApps.contains(id) {
       return "Paused for \(app.localizedName ?? id)"
@@ -222,6 +222,17 @@ final class Engine {
       NotificationCenter.default.addObserver(
         forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main,
         using: recalibrate),
+      // A guessed place follows the Mac to a new time zone.
+      NotificationCenter.default.addObserver(
+        forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          var settings = self.settings
+          Places.guessIfUnchosen(&settings)
+          if settings != self.settings { self.settings = settings }
+        }
+      },
     ]
     // ColorSync posts these when a display's profile changes.
     for name in ["CMDeviceProfilesNotification", "CMDefaultDeviceProfileNotification"] {
