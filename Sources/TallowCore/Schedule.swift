@@ -24,6 +24,11 @@ public enum Phase: Equatable, Sendable {
 public struct Target: Equatable, Sendable {
   public var kelvin: Double
   public var phase: Phase
+
+  public init(kelvin: Double, phase: Phase) {
+    self.kelvin = kelvin
+    self.phase = phase
+  }
 }
 
 /// The color a screen should be at any moment: daytime while the sun is up, the sunset color

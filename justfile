@@ -9,6 +9,20 @@ default:
 build:
     swift build
 
+# Build Tallow.app into .build
+app:
+    swift build -c release --product Tallow
+    rm -rf .build/Tallow.app
+    mkdir -p .build/Tallow.app/Contents/MacOS
+    cp "$(swift build -c release --show-bin-path)/Tallow" .build/Tallow.app/Contents/MacOS/
+    cp App/Info.plist .build/Tallow.app/Contents/
+    /usr/bin/codesign --force --sign "${TALLOW_SIGNING_IDENTITY:--}" .build/Tallow.app
+
+# Build and open Tallow.app, quitting a running copy first
+run: app
+    pkill -x Tallow || true
+    /usr/bin/open .build/Tallow.app
+
 # Run the tests (SwiftPM looks for Xcode's XCTest unless told not to)
 test:
     swift test --disable-xctest

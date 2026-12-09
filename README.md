@@ -2,14 +2,14 @@
 
 Tallow warms your Mac's screen after sunset and keeps it warm until you wake up. It's an open-source replacement for f.lux: a small native menu-bar app with no accounts or telemetry.
 
-It's early: only the color math exists so far.
+It's early: the menu-bar app runs and takes its colors, wake time and place from f.lux's settings on first launch, but there's no settings window yet.
 
 ## Building
 
 Tallow builds with the Swift toolchain and macOS SDK from Nix; Xcode isn't needed. In the dev shell (`direnv allow`, or `nix develop`):
 
 ```sh
-just build
+just run     # build Tallow.app into .build and open it
 just check
 ```
 
