@@ -67,6 +67,9 @@ final class Engine {
     lastApp?.bundleIdentifier.map(pausedApps.contains) ?? false
   }
 
+  /// The effect on screen: none while off or paused, so a pause shows true color.
+  private var shownEffect: Effect? { pauseReason == nil ? effect : nil }
+
   /// What the effect shows, for the popover's status line.
   var effectStatus: String? {
     guard enabled, let effect else { return nil }
@@ -173,7 +176,7 @@ final class Engine {
 
   /// Turns the screen gray for the effect, or back if Tallow grayed it.
   private func applyGray() {
-    if enabled, effect?.grays == true {
+    if shownEffect?.grays == true {
       if !Grayscale.isOn {
         Grayscale.set(true)
         Preferences.grayscaleOwned = true
@@ -243,7 +246,7 @@ final class Engine {
 
   private func tables() -> [(Display, TransferTable)] {
     baselines.map { display, base in
-      if enabled, effect == .darkroom { return (display, base.darkroom()) }
+      if shownEffect == .darkroom { return (display, base.darkroom()) }
       return (
         display,
         base.scaled(by: ColorTemperature.gains(kelvin: shown, primaries: display.primaries))

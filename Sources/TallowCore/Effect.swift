@@ -3,6 +3,10 @@ import Foundation
 /// Something to show for a while in place of the usual color.
 public enum Effect: String, CaseIterable, Sendable {
   /// Red on black: the screen inverted, through the red channel alone.
+  ///
+  /// The red channel stands in for brightness because nothing can mix the channels first.
+  /// Accessibility's color filters apply after the transfer tables, so the Grayscale filter
+  /// would turn this red back into gray; its Red/Black filter is never applied on the Mac.
   case darkroom
   /// A gentler color for a film, which keeps shadows and skies.
   case movie
