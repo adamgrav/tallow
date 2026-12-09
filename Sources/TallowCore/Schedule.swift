@@ -1,0 +1,120 @@
+import Foundation
+
+/// What someone chooses: three colors, when they wake, and where they are.
+public struct Settings: Codable, Equatable, Sendable {
+  public var daytime: Double = 6500
+  public var sunset: Double = 3400
+  public var bedtime: Double = 1900
+  /// When they wake, in minutes after midnight.
+  public var wake: Int = 8 * 60
+  /// Wake an hour later on Saturday and Sunday.
+  public var sleepInOnWeekends = false
+  /// Change color at sunset and bedtime in one step, rather than fading with the sun.
+  public var fastTransitions = false
+  /// Without a place, the sun is taken to set at 19:00 and rise at 07:00.
+  public var location: Coordinate?
+
+  public init() {}
+}
+
+public enum Phase: Equatable, Sendable {
+  case day, sunset, bedtime
+}
+
+public struct Target: Equatable, Sendable {
+  public var kelvin: Double
+  public var phase: Phase
+}
+
+/// The color a screen should be at any moment: daytime while the sun is up, the sunset color
+/// after it sets, and the bedtime color from a while before waking until waking.
+public struct Schedule: Sendable {
+  public var settings: Settings
+  public var calendar: Calendar
+
+  /// Bedtime starts this long before waking: eight hours' sleep and half an hour to wind down.
+  public static let bedtimeLead: TimeInterval = 8.5 * 3600
+  /// Slow transitions fade into bedtime over an hour and out of it over half an hour.
+  static let bedtimeFade: TimeInterval = 3600
+  static let wakeFade: TimeInterval = 1800
+  /// Slow transitions fade from the daytime color as the sun goes from 3° above the horizon
+  /// to 6° below it: civil twilight.
+  static let dusk = (start: 3.0, end: -6.0)
+
+  public init(settings: Settings, calendar: Calendar = .current) {
+    self.settings = settings
+    self.calendar = calendar
+  }
+
+  public func target(at date: Date) -> Target {
+    let night = nightFraction(at: date)
+    let bed = bedtimeFraction(at: date)
+    let sun = ColorTemperature.interpolate(
+      from: settings.daytime, to: settings.sunset, fraction: night)
+    let kelvin = ColorTemperature.interpolate(from: sun, to: settings.bedtime, fraction: bed)
+    let phase: Phase = bed >= 0.5 ? .bedtime : night >= 0.5 ? .sunset : .day
+    return Target(kelvin: kelvin, phase: phase)
+  }
+
+  /// The first wake after `date`.
+  public func nextWake(after date: Date) -> Date {
+    let today = wake(on: date)
+    return today > date ? today : wake(on: day(after: date, by: 1))
+  }
+
+  /// When the bedtime color starts before the next wake.
+  public func bedtimeStart(after date: Date) -> Date {
+    nextWake(after: date).addingTimeInterval(-Self.bedtimeLead)
+  }
+
+  /// 0 by day, 1 at night.
+  func nightFraction(at date: Date) -> Double {
+    guard let place = settings.location else { return clockNightFraction(at: date) }
+    let elevation = Sun.elevation(at: date, at: place)
+    if settings.fastTransitions { return elevation < Sun.horizon ? 1 : 0 }
+    return smoothstep((Self.dusk.start - elevation) / (Self.dusk.start - Self.dusk.end))
+  }
+
+  /// 0 when awake, 1 in bedtime.
+  func bedtimeFraction(at date: Date) -> Double {
+    let start = bedtimeStart(after: date)
+    let sinceWake = date.timeIntervalSince(previousWake(atOrBefore: date))
+    if settings.fastTransitions { return date >= start ? 1 : 0 }
+    let fadingIn = date >= start ? date.timeIntervalSince(start) / Self.bedtimeFade : 0
+    let fadingOut = 1 - sinceWake / Self.wakeFade
+    return smoothstep(max(fadingIn, fadingOut))
+  }
+
+  /// Sunset at 19:00 and sunrise at 07:00, each over an hour when fading.
+  private func clockNightFraction(at date: Date) -> Double {
+    let parts = calendar.dateComponents([.hour, .minute, .second], from: date)
+    let hours =
+      Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60 + Double(parts.second ?? 0) / 3600
+    if settings.fastTransitions { return hours >= 19 || hours < 7 ? 1 : 0 }
+    let evening = hours - 18.5
+    let morning = 7.5 - hours
+    return smoothstep(max(evening, morning))
+  }
+
+  private func wake(on date: Date) -> Date {
+    let midnight = calendar.startOfDay(for: date)
+    let sleepIn = settings.sleepInOnWeekends && calendar.isDateInWeekend(midnight) ? 60 : 0
+    return calendar.date(byAdding: .minute, value: settings.wake + sleepIn, to: midnight)
+      ?? midnight
+  }
+
+  private func previousWake(atOrBefore date: Date) -> Date {
+    let today = wake(on: date)
+    return today <= date ? today : wake(on: day(after: date, by: -1))
+  }
+
+  private func day(after date: Date, by days: Int) -> Date {
+    calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: date)) ?? date
+  }
+}
+
+/// Clamped to 0...1 and eased, so fades start and finish gently.
+private func smoothstep(_ x: Double) -> Double {
+  let t = min(max(x, 0), 1)
+  return t * t * (3 - 2 * t)
+}
