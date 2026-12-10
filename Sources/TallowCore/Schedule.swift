@@ -184,3 +184,19 @@ private func smoothstep(_ x: Double) -> Double {
   let t = min(max(x, 0), 1)
   return t * t * (3 - 2 * t)
 }
+
+extension Schedule {
+  /// The 06:00 on or before `date`, where the popover's and the menu bar's sun curves start.
+  public func dayStart(for date: Date) -> Date {
+    let six = calendar.date(bySettingHour: 6, minute: 0, second: 0, of: date) ?? date
+    return six <= date ? six : calendar.date(byAdding: .day, value: -1, to: six) ?? six
+  }
+
+  /// The sun's elevation in degrees; without a place, a sun that rises at 07:00 and sets at 19:00.
+  public func elevation(at date: Date) -> Double {
+    if let place = settings.location { return Sun.elevation(at: date, at: place) }
+    let parts = calendar.dateComponents([.hour, .minute], from: date)
+    let hours = Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60
+    return 40 * sin((hours - 7) / 24 * 2 * .pi)
+  }
+}

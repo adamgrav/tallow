@@ -47,25 +47,18 @@ struct SunCurve: View {
     .accessibilityLabel("Today's sun, colored by how warm the screen will be")
   }
 
-  /// The day starts at the 06:00 before `now`.
-  var start: Date {
-    let calendar = schedule.calendar
-    let six = calendar.date(bySettingHour: 6, minute: 0, second: 0, of: now) ?? now
-    return six <= now ? six : calendar.date(byAdding: .day, value: -1, to: six) ?? six
-  }
-
   private struct Sample {
     var point: CGPoint
     var kelvin: Double
   }
 
   private func curve(in size: CGSize) -> (line: [Sample], now: Sample, horizonY: CGFloat) {
-    let start = self.start
+    let start = schedule.dayStart(for: now)
     let span: TimeInterval = 24 * 3600
     let times = (0...Self.samples).map {
       start.addingTimeInterval(span * Double($0) / Double(Self.samples))
     }
-    let heights = (times + [now]).map(elevation)
+    let heights = (times + [now]).map(schedule.elevation(at:))
     let low = heights.min() ?? -1
     let high = max(heights.max() ?? 1, low + 1)
     let inset = Self.halo + 1
@@ -82,13 +75,6 @@ struct SunCurve: View {
     )
   }
 
-  /// Elevation in degrees; without a place, a sun that rises at 07:00 and sets at 19:00.
-  private func elevation(at date: Date) -> Double {
-    if let place = schedule.settings.location { return Sun.elevation(at: date, at: place) }
-    let parts = schedule.calendar.dateComponents([.hour, .minute], from: date)
-    let hours = Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60
-    return 40 * sin((hours - 7) / 24 * 2 * .pi)
-  }
 }
 
 /// The white a screen shows at `kelvin`.

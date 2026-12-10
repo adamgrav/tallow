@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import SwiftUI
+import TallowCore
 import TallowDisplay
 
 /// A menu-bar icon that opens the popover; the engine does the rest.
@@ -10,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   private var statusItem: NSStatusItem?
   private let popover = NSPopover()
   private var settingsWindow: NSWindow?
+  private var icon: MenuIcon?
+  private var iconTimer: Timer?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // Quit and logout restore the displays below; so does a plain `kill`. Handled on the main
@@ -22,8 +25,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     terminate.resume()
 
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    item.button?.image = NSImage(
-      systemSymbolName: "sun.horizon", accessibilityDescription: "Tallow")
     item.button?.target = self
     item.button?.action = #selector(toggle)
     statusItem = item
@@ -32,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     popover.appearance = NSAppearance(named: .darkAqua)
     popover.delegate = self
     engine.start()
+    followIcon()
     followShortcutsSetting()
   }
 
@@ -67,6 +69,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     } onChange: { [weak self] in
       Task { @MainActor in self?.followShortcutsSetting() }
     }
+  }
+
+  /// Redraws the menu-bar icon when what it shows changes: on any change Observation reports,
+  /// and when the dot's next step comes round. Observation reports one change at a time, so
+  /// this re-arms itself.
+  private func followIcon() {
+    withObservationTracking {
+      refreshIcon()
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.followIcon() }
+    }
+  }
+
+  private func refreshIcon() {
+    let schedule = engine.schedule
+    let now = Date.now
+    let icon = MenuIcon(schedule, engine.overrides, at: now)
+    iconTimer?.invalidate()
+    let timer = Timer(
+      fire: MenuIcon.nextStep(after: now, in: schedule), interval: 0, repeats: false
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.refreshIcon() }
+    }
+    timer.tolerance = 30
+    RunLoop.main.add(timer, forMode: .common)
+    iconTimer = timer
+    guard icon != self.icon, let button = statusItem?.button else { return }
+    self.icon = icon
+    button.image = icon.image
+    button.appearsDisabled = icon.dimmed
   }
 
   func applicationWillTerminate(_ notification: Notification) {
