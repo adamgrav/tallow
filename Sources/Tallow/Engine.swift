@@ -283,13 +283,15 @@ final class Engine {
 
   private func observe() {
     let workspace = NSWorkspace.shared.notificationCenter
-    let rewrite = { [weak self] (_: Notification) in
+    // Sendable, as the notification centers ask: they run on the main queue and step onto the
+    // main actor before touching the engine.
+    let rewrite: @Sendable (Notification) -> Void = { [weak self] _ in
       MainActor.assumeIsolated {
         self?.write()
         self?.update(over: 1)
       }
     }
-    let recalibrate = { [weak self] (_: Notification) in
+    let recalibrate: @Sendable (Notification) -> Void = { [weak self] _ in
       MainActor.assumeIsolated {
         self?.captureBaselines()
         self?.write()
