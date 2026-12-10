@@ -21,6 +21,8 @@ final class Engine {
   private(set) var effect: Effect?
   private(set) var movieUntil: Date?
   private(set) var pausedUntil: Date?
+  /// Which timed pause is on, so the popover can show it as chosen.
+  private(set) var timedPause: TimedPause?
   private(set) var pausedApps: Set<String> = Preferences.pausedApps()
   /// The app someone was last using: clicking the menu bar doesn't change it.
   private(set) var lastApp: NSRunningApplication?
@@ -68,7 +70,7 @@ final class Engine {
   }
 
   /// The effect on screen: none while off or paused, so a pause shows true color.
-  private var shownEffect: Effect? { pauseReason == nil ? effect : nil }
+  var shownEffect: Effect? { pauseReason == nil ? effect : nil }
 
   /// What the effect shows, for the popover's status line.
   var effectStatus: String? {
@@ -104,14 +106,20 @@ final class Engine {
     GammaTables.restore()
   }
 
-  func pause(until date: Date?) {
-    pausedUntil = date
+  /// Pauses for an hour or until sunrise, or resumes with nil.
+  func pause(_ kind: TimedPause?) {
+    timedPause = kind
+    switch kind {
+    case .hour: pausedUntil = .now.addingTimeInterval(3600)
+    case .sunrise: pausedUntil = nextSunrise()
+    case nil: pausedUntil = nil
+    }
     update(over: 1)
   }
 
   /// Pauses for an hour, or resumes if paused.
   func togglePause() {
-    pause(until: pausedUntil == nil ? .now.addingTimeInterval(3600) : nil)
+    pause(pausedUntil == nil ? .hour : nil)
   }
 
   /// Warms (negative) or cools the color of the part of the day we're in.
@@ -154,7 +162,10 @@ final class Engine {
 
   /// Ends a pause or a film whose time is up.
   private func expire() {
-    if let until = pausedUntil, until <= .now { pausedUntil = nil }
+    if let until = pausedUntil, until <= .now {
+      pausedUntil = nil
+      timedPause = nil
+    }
     if let until = movieUntil, until <= .now {
       movieUntil = nil
       effect = nil
@@ -341,6 +352,10 @@ final class Engine {
         DistributedNotificationCenter.default().addObserver(
           forName: Notification.Name(name), object: nil, queue: .main, using: recalibrate))
     }
+  }
+
+  enum TimedPause {
+    case hour, sunrise
   }
 
   private struct Fade {

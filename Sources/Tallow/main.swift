@@ -84,6 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // Active, so the popover's controls draw as usable rather than dimmed.
     NSApp.activate()
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    // Activating alone can leave the popover's window not key, and its controls dimmed until
+    // the first click.
+    popover.contentViewController?.view.window?.makeKey()
   }
 
   func popoverDidClose(_ notification: Notification) {
@@ -112,6 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
     NSApp.activate()
     settingsWindow?.makeKeyAndOrderFront(nil)
+    // Otherwise the wake-time field takes focus and opens with its hour selected.
+    DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeFirstResponder(nil) }
   }
 }
 

@@ -51,13 +51,22 @@ struct PopoverView: View {
         Text(status)
           .font(.callout)
           .foregroundStyle(.secondary)
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
-          Text(String(Int(engine.shown.rounded())))
-            .font(.system(size: 52, weight: .light))
-            .contentTransition(.numericText())
-          Text("K")
-            .font(.system(size: 26))
-            .foregroundStyle(.secondary)
+        // Darkroom shows no color temperature, so the readout says what's on screen instead.
+        HStack(alignment: .firstTextBaseline, spacing: engine.shownEffect == .darkroom ? 8 : 2) {
+          if engine.shownEffect == .darkroom {
+            Text("Red")
+              .font(.system(size: 52, weight: .light))
+            Text("on black")
+              .font(.system(size: 26))
+              .foregroundStyle(.secondary)
+          } else {
+            Text(String(Int(engine.shown.rounded())))
+              .font(.system(size: 52, weight: .light))
+              .contentTransition(.numericText())
+            Text("K")
+              .font(.system(size: 26))
+              .foregroundStyle(.secondary)
+          }
         }
         .monospacedDigit()
       }
@@ -88,26 +97,26 @@ struct PopoverView: View {
       Text("Pause")
         .font(.callout)
         .foregroundStyle(.secondary)
+      // A chosen pause shows as chosen, like an effect; clicking it again resumes.
       HStack(spacing: 8) {
-        Button("For an hour") { engine.pause(until: .now.addingTimeInterval(3600)) }
-        Button("Until sunrise") { engine.pause(until: engine.nextSunrise()) }
+        choice("For an hour", on: engine.timedPause == .hour) {
+          engine.pause(engine.timedPause == .hour ? nil : .hour)
+        }
+        choice("Until sunrise", on: engine.timedPause == .sunrise) {
+          engine.pause(engine.timedPause == .sunrise ? nil : .sunrise)
+        }
         if let app = engine.lastApp?.localizedName {
-          Button(engine.isPausedForLastApp ? "Resume \(app)" : "For \(app)") {
+          choice("For \(app)", on: engine.isPausedForLastApp) {
             engine.togglePauseForLastApp()
           }
-          .lineLimit(1)
         }
       }
-      .buttonStyle(.glass)
-      .buttonBorderShape(.capsule)
-      .controlSize(.large)
-      if engine.pausedUntil != nil {
-        Button("Resume now") { engine.pause(until: nil) }
-          .buttonStyle(.plain)
-          .font(.callout)
-          .foregroundStyle(Self.ember)
-      }
+      .disabled(!engine.enabled)
     }
+  }
+
+  private func choice(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+    Choice(title: title, on: on, action: action)
   }
 
   private var phaseName: String {
@@ -130,18 +139,9 @@ struct PopoverView: View {
         .foregroundStyle(.secondary)
       HStack(spacing: 8) {
         ForEach(Effect.allCases, id: \.self) { effect in
-          if engine.effect == effect {
-            Button(effect.name) { engine.toggle(effect) }
-              .buttonStyle(.glassProminent)
-              .tint(Self.ember)
-          } else {
-            Button(effect.name) { engine.toggle(effect) }
-              .buttonStyle(.glass)
-          }
+          choice(effect.name, on: engine.effect == effect) { engine.toggle(effect) }
         }
       }
-      .buttonBorderShape(.capsule)
-      .controlSize(.large)
       .disabled(!engine.enabled)
     }
   }
@@ -159,7 +159,10 @@ struct PopoverView: View {
         return "Daytime · sunset at \(time(sun.set))"
       }
       return "Daytime"
-    case .sunset: return "Sunset · bedtime at \(time(schedule.bedtimeStart(after: .now)))"
+    case .sunset:
+      // Bedtime fades in over an hour and takes over halfway, so it can have begun already.
+      let bedtime = schedule.bedtimeStart(after: .now)
+      return bedtime > .now ? "Sunset · bedtime at \(time(bedtime))" : "Sunset · fading to bedtime"
     case .bedtime: return "Bedtime · waking at \(time(schedule.nextWake(after: .now)))"
     }
   }
@@ -172,5 +175,30 @@ extension Effect {
     case .movie: "Movie"
     case .grayscale: "Grayscale"
     }
+  }
+}
+
+/// A capsule that's lit while its choice is on. Both states share one button style, so lighting
+/// one doesn't change its width and shift its neighbors.
+private struct Choice: View {
+  var title: String
+  var on: Bool
+  var action: () -> Void
+  @Environment(\.isEnabled) private var isEnabled
+
+  var body: some View {
+    Button(action: action) {
+      if on {
+        Text(title).foregroundStyle(.white.opacity(isEnabled ? 1 : 0.5))
+      } else {
+        Text(title)
+      }
+    }
+    .lineLimit(1)
+    .buttonStyle(.glass)
+    .tint(on ? PopoverView.ember : nil)
+    .buttonBorderShape(.capsule)
+    .controlSize(.large)
+    .accessibilityAddTraits(on ? .isSelected : [])
   }
 }

@@ -33,7 +33,7 @@ final class DeviceLocator: NSObject, CLLocationManagerDelegate {
     case denied
 
     var errorDescription: String? {
-      "Tallow isn't allowed to use Location Services. Allow it in System Settings › Privacy & Security › Location Services."
+      "Allow Tallow in Privacy & Security › Location Services"
     }
   }
 

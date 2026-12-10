@@ -1,3 +1,4 @@
+import CoreLocation
 import MapKit
 import ServiceManagement
 import SwiftUI
@@ -114,25 +115,37 @@ struct SettingsView: View {
           .labelsHidden()
           .datePickerStyle(.stepperField)
       }
-      VStack(alignment: .leading, spacing: 6) {
+      row("Sleep in on weekends") {
+        Toggle("Sleep in on weekends", isOn: $engine.settings.sleepInOnWeekends)
+          .toggleStyle(.switch)
+          .labelsHidden()
+          .tint(PopoverView.ember)
+      }
+      VStack(alignment: .trailing, spacing: 6) {
         row("Location") {
-          TextField("City or address", text: $model.place)
-            .textFieldStyle(.roundedBorder)
-            .frame(width: 170)
-            .onSubmit(search)
-            .disabled(model.searching)
+          HStack(spacing: 6) {
+            Button("Use my location", systemImage: "location", action: locate)
+              .labelStyle(.iconOnly)
+              .buttonStyle(.plain)
+              .foregroundStyle(PopoverView.ember)
+              .help("Use my location")
+            TextField("City or address", text: $model.place)
+              .textFieldStyle(.roundedBorder)
+              .frame(width: 170)
+              .onSubmit(search)
+              .onChange(of: model.place) {
+                if !model.searching { model.placeMessage = nil }
+              }
+          }
+          .disabled(model.searching)
         }
-        HStack(alignment: .firstTextBaseline) {
-          Button("Use my location", systemImage: "location", action: locate)
-            .buttonStyle(.plain)
-            .foregroundStyle(PopoverView.ember)
-            .disabled(model.searching)
-          Spacer()
-          Text(model.placeMessage ?? placeDescription)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.trailing)
-        }
-        .font(.caption)
+        // One line, so the rows below don't move as the message changes.
+        Text(placeCaption)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+          .truncationMode(.middle)
+          .help(placeCaption)
       }
       row("Transitions") {
         Picker("Transitions", selection: $engine.settings.fastTransitions) {
@@ -167,9 +180,6 @@ struct SettingsView: View {
 
   private var switches: some View {
     VStack(alignment: .leading, spacing: 12) {
-      row("Sleep in on weekends") {
-        Toggle("Sleep in on weekends", isOn: $engine.settings.sleepInOnWeekends)
-      }
       row("Open at login") {
         Toggle("Open at login", isOn: $model.openAtLogin)
           .onChange(of: model.openAtLogin) { _, on in setOpenAtLogin(on) }
@@ -224,6 +234,16 @@ struct SettingsView: View {
       })
   }
 
+  /// What's going on with the place, or where it came from.
+  private var placeCaption: String {
+    if let message = model.placeMessage { return message }
+    let typed = model.place.trimmingCharacters(in: .whitespaces)
+    if !typed.isEmpty, typed != (engine.settings.placeName ?? "") {
+      return "Press Return to look up \(typed)"
+    }
+    return placeDescription
+  }
+
   /// Where the place came from, and its coordinates.
   private var placeDescription: String {
     guard let c = engine.settings.location else { return "None: sunset is taken as 19:00" }
@@ -248,7 +268,9 @@ struct SettingsView: View {
   private func locate() {
     let model = model
     model.searching = true
-    model.placeMessage = "Finding your location…"
+    model.placeMessage =
+      CLLocationManager().authorizationStatus == .notDetermined
+      ? "Waiting for you to allow Location Services…" : "Finding your location…"
     Task {
       defer { model.searching = false }
       do {
