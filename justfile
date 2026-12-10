@@ -23,6 +23,11 @@ run: app
     pkill -x Tallow || true
     /usr/bin/open .build/Tallow.app
 
+# Build and open Tallow.app with a Dock icon, so computer-use tools can find and drive it
+run-visible: app
+    pkill -x Tallow || true
+    /usr/bin/open .build/Tallow.app --args -visible YES
+
 # Run the tests (SwiftPM looks for Xcode's XCTest unless told not to)
 test:
     swift test --disable-xctest

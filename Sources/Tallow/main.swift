@@ -123,5 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.accessory)
+// A menu-bar app, unless launched with `-visible YES` (`just run-visible`): then it has a Dock
+// icon and is listed among running apps, so tools that drive apps can find it. Arguments
+// aren't saved, so the next plain launch is a menu-bar app again.
+app.setActivationPolicy(UserDefaults.standard.bool(forKey: "visible") ? .regular : .accessory)
 app.run()
