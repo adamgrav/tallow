@@ -6,12 +6,12 @@ Tallow warms a Mac's screen after sunset: an open-source replacement for f.lux, 
 
 - Work on `main`; commit and push there. Commit messages carry no `Co-Authored-By` or other attribution trailers.
 - `direnv allow` loads the dev shell from `flake.nix`: Swift, SwiftPM, swift-format, the macOS 26 SDK and just. Xcode is not needed.
-- `just check` runs the tests, `swift-format lint --strict` and `nix flake check` (file hooks and nixfmt). `just format` applies formatting.
+- `just check` runs the tests, `swift-format lint --strict` and `nix flake check` (file hooks and nixfmt); CI runs it on every push to main. `just format` applies formatting.
 - `swift test` needs `--disable-xctest` (`just test` passes it): otherwise SwiftPM looks for Xcode's XCTest. Tests use Swift Testing.
 
 ## Layout
 
-- `Sources/TallowCore/`: everything that doesn't touch the system: color temperature, the sun, the schedule and transfer tables. Deterministic and tested.
+- `Sources/TallowCore/`: everything that doesn't touch the system: color temperature, the sun, the schedule, transfer tables, and `Overrides`, which decides what being off, a pause or an effect puts on screen. Deterministic and tested.
 - `Sources/TallowDisplay/`: reading, writing and restoring the displays' transfer tables.
 - `Sources/Tallow/`: the app. `Engine` keeps the displays at the schedule's color, fades between colors and reapplies after wake or a display change; `PopoverView`, `SunCurve` and `WarmthSlider` make the menu-bar popover, and `SettingsView` the settings window; `Preferences` stores settings and imports f.lux's once.
 - `App/Info.plist`: the bundle's plist. `just app` builds `.build/Tallow.app`, signed ad hoc unless `TALLOW_SIGNING_IDENTITY` names an identity, set in the environment or an untracked `.env`; `just run` also opens it.

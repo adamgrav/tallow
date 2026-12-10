@@ -53,16 +53,24 @@ final class Engine {
 
   var schedule: Schedule { Schedule(settings: settings) }
 
+  /// What stands between the schedule and the screen; TallowCore decides what that shows.
+  var overrides: Overrides {
+    Overrides(
+      enabled: enabled, pausedUntil: pausedUntil,
+      pausedApp: isPausedForLastApp
+        ? lastApp.map { $0.localizedName ?? $0.bundleIdentifier ?? "" } : nil,
+      fullScreen: settings.pauseInFullScreen && fullScreen, effect: effect,
+      movieUntil: movieUntil)
+  }
+
   var pauseReason: String? {
-    if !enabled { return "Off" }
-    if let until = pausedUntil, until > .now {
-      return "Paused until \(until.clockTime)"
+    switch overrides.pauseReason(at: .now) {
+    case .off: "Off"
+    case .until(let date): "Paused until \(date.clockTime)"
+    case .app(let name): "Paused for \(name)"
+    case .fullScreen: "Paused for full screen"
+    case nil: nil
     }
-    if let app = lastApp, let id = app.bundleIdentifier, pausedApps.contains(id) {
-      return "Paused for \(app.localizedName ?? id)"
-    }
-    if settings.pauseInFullScreen, fullScreen { return "Paused for full screen" }
-    return nil
   }
 
   var isPausedForLastApp: Bool {
@@ -70,7 +78,7 @@ final class Engine {
   }
 
   /// The effect on screen: none while off or paused, so a pause shows true color.
-  var shownEffect: Effect? { pauseReason == nil ? effect : nil }
+  var shownEffect: Effect? { overrides.shownEffect(at: .now) }
 
   /// What the effect shows, for the popover's status line.
   var effectStatus: String? {
@@ -154,11 +162,7 @@ final class Engine {
 
   // MARK: Driving the displays
 
-  private var goal: Double {
-    if pauseReason != nil { return ColorTemperature.neutral }
-    if effect == .movie { return max(target.kelvin, Effect.movieWarmest) }
-    return target.kelvin
-  }
+  private var screen: Screen { overrides.screen(scheduled: target.kelvin, at: .now) }
 
   /// Ends a pause or a film whose time is up.
   private func expire() {
@@ -187,15 +191,10 @@ final class Engine {
 
   /// Turns the screen gray for the effect, or back if Tallow grayed it.
   private func applyGray() {
-    if shownEffect?.grays == true {
-      if !Grayscale.isOn {
-        Grayscale.set(true)
-        Preferences.grayscaleOwned = true
-      }
-    } else if Preferences.grayscaleOwned {
-      Grayscale.set(false)
-      Preferences.grayscaleOwned = false
-    }
+    let step = GrayscaleOwner.step(
+      want: screen.gray, isOn: Grayscale.isOn, owned: Preferences.grayscaleOwned)
+    if let on = step.set { Grayscale.set(on) }
+    if step.owned != Preferences.grayscaleOwned { Preferences.grayscaleOwned = step.owned }
   }
 
   /// Recomputes the target and fades to it over `duration`.
@@ -203,7 +202,7 @@ final class Engine {
     target = schedule.target(at: .now)
     expire()
     followAppearance()
-    let to = goal
+    let to = screen.kelvin
     if abs(to - shown) < Self.step {
       fade = nil
       settle()
@@ -240,7 +239,7 @@ final class Engine {
     target = schedule.target(at: .now)
     expire()
     followAppearance()
-    if abs(goal - shown) < Self.step { return settle() }
+    if abs(screen.kelvin - shown) < Self.step { return settle() }
     let stepped = settings.fastTransitions && target.phase != before
     update(over: stepped ? Self.fastTransition : 2)
   }
@@ -256,12 +255,9 @@ final class Engine {
   }
 
   private func tables() -> [(Display, TransferTable)] {
-    baselines.map { display, base in
-      if shownEffect == .darkroom { return (display, base.darkroom()) }
-      return (
-        display,
-        base.scaled(by: ColorTemperature.gains(kelvin: shown, primaries: display.primaries))
-      )
+    let screen = screen
+    return baselines.map { display, base in
+      (display, base.showing(screen, shown: shown, primaries: display.primaries))
     }
   }
 

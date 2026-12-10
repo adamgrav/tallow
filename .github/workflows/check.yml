@@ -1,0 +1,23 @@
+# Runs `just check` (tests, swift-format and the flake's checks) in the dev shell, as locally.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Apple silicon on macOS 26: the flake is aarch64-darwin and the package needs macOS 26.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - run: nix develop --command just check
