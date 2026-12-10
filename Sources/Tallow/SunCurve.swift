@@ -7,14 +7,18 @@ struct SunCurve: View {
   let now: Date
 
   private static let samples = 96
+  /// The glow around the dot for now. The curve keeps this far from the canvas's edges, and the
+  /// canvas reaches this far past the view's sides, so the dot is never clipped and the curve's
+  /// ends still line up with the hour labels.
+  private static let halo: CGFloat = 13
 
   var body: some View {
     Canvas { context, size in
       let points = curve(in: size)
       let horizon = points.horizonY
       var dashes = Path()
-      dashes.move(to: CGPoint(x: 0, y: horizon))
-      dashes.addLine(to: CGPoint(x: size.width, y: horizon))
+      dashes.move(to: CGPoint(x: Self.halo, y: horizon))
+      dashes.addLine(to: CGPoint(x: size.width - Self.halo, y: horizon))
       context.stroke(
         dashes, with: .color(.secondary.opacity(0.5)),
         style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
@@ -30,12 +34,16 @@ struct SunCurve: View {
 
       let dot = points.now
       context.fill(
-        Path(ellipseIn: CGRect(x: dot.point.x - 13, y: dot.point.y - 13, width: 26, height: 26)),
+        Path(
+          ellipseIn: CGRect(
+            x: dot.point.x - Self.halo, y: dot.point.y - Self.halo, width: 2 * Self.halo,
+            height: 2 * Self.halo)),
         with: .color(screenColor(dot.kelvin).opacity(0.25)))
       context.fill(
         Path(ellipseIn: CGRect(x: dot.point.x - 5.5, y: dot.point.y - 5.5, width: 11, height: 11)),
         with: .color(screenColor(dot.kelvin)))
     }
+    .padding(.horizontal, -Self.halo)
     .accessibilityLabel("Today's sun, colored by how warm the screen will be")
   }
 
@@ -60,10 +68,11 @@ struct SunCurve: View {
     let heights = (times + [now]).map(elevation)
     let low = heights.min() ?? -1
     let high = max(heights.max() ?? 1, low + 1)
-    let inset: CGFloat = 8
+    let inset = Self.halo + 1
     let y = { (e: Double) in inset + (size.height - 2 * inset) * CGFloat((high - e) / (high - low))
     }
-    let x = { (t: Date) in size.width * CGFloat(t.timeIntervalSince(start) / span) }
+    let width = size.width - 2 * Self.halo
+    let x = { (t: Date) in Self.halo + width * CGFloat(t.timeIntervalSince(start) / span) }
     let sample = { (t: Date, e: Double) in
       Sample(point: CGPoint(x: x(t), y: y(e)), kelvin: schedule.target(at: t).kelvin)
     }
