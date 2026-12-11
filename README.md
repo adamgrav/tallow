@@ -3,9 +3,9 @@
 Tallow warms your Mac's screen after sunset and keeps it warm until you wake up. It's an open-source replacement for f.lux: a small native menu-bar app with no account, no ads and no telemetry.
 
 <p align="center">
-  <img src="docs/popover.jpg" alt="Tallow's popover: the color now, today's sun curve, and buttons to pause or start an effect" width="300">
+  <img src="docs/popover.png" alt="Tallow's popover: the color now, today's sun curve, and buttons to pause or start an effect" width="275">
   &nbsp;
-  <img src="docs/settings.jpg" alt="Tallow's settings: daytime, sunset and bedtime colors, wake time, location and shortcuts" width="420">
+  <img src="docs/settings.png" alt="Tallow's settings: daytime, sunset and bedtime colors, wake time, location and shortcuts" width="480">
 </p>
 
 ## What it does
