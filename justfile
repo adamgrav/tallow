@@ -28,6 +28,18 @@ run-visible: app
     pkill -x Tallow || true
     /usr/bin/open .build/Tallow.app --args -visible YES
 
+# Release a version (e.g. 0.2.0): set it in Info.plist, commit, tag and push; CI then
+# builds Tallow.zip and publishes the GitHub Release
+release version:
+    [[ "{{ version }}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versions look like 1.2.3" >&2; exit 1; }
+    [ "$(git branch --show-current)" = main ] || { echo "Release from main" >&2; exit 1; }
+    [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first" >&2; exit 1; }
+    ! git rev-parse -q --verify "refs/tags/v{{ version }}" >/dev/null || { echo "v{{ version }} is already tagged" >&2; exit 1; }
+    build=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' App/Info.plist) && /usr/libexec/PlistBuddy -c 'Set CFBundleShortVersionString {{ version }}' -c "Set CFBundleVersion $((build + 1))" App/Info.plist
+    git commit -q -m "Release {{ version }}" App/Info.plist
+    git tag -a "v{{ version }}" -m "Tallow {{ version }}"
+    git push --atomic origin main "v{{ version }}"
+
 # Run the tests (SwiftPM looks for Xcode's XCTest unless told not to)
 test:
     swift test --disable-xctest

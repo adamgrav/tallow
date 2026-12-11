@@ -7,6 +7,7 @@ Tallow warms a Mac's screen after sunset: an open-source replacement for f.lux, 
 - Work on `main`; commit and push there. Commit messages carry no `Co-Authored-By` or other attribution trailers.
 - `direnv allow` loads the dev shell from `flake.nix`: Swift, SwiftPM, swift-format, the macOS 26 SDK and just. Xcode is not needed.
 - `just check` runs the tests, `swift-format lint --strict` and `nix flake check` (file hooks and nixfmt); CI runs it on every push to main. `just format` applies formatting.
+- `just release 1.2.3` sets the version in `App/Info.plist`, commits, tags `v1.2.3` and pushes; `.github/workflows/release.yml` then builds `Tallow.zip`, signed ad hoc, and publishes the GitHub Release.
 - `swift test` needs `--disable-xctest` (`just test` passes it): otherwise SwiftPM looks for Xcode's XCTest. Tests use Swift Testing.
 
 ## Layout

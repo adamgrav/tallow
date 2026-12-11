@@ -36,7 +36,7 @@ Tallow doesn't phone home. It works out where you are from your Mac's time zone,
 
 ## Install
 
-Tallow needs macOS 26 or later.
+Tallow needs macOS 26 or later on Apple silicon.
 
 1. Download `Tallow.zip` from the [latest release](https://github.com/adamgrav/tallow/releases/latest), unzip it and move `Tallow.app` to Applications.
 2. Open it. macOS will say it can't verify the developer, because releases aren't notarized yet.
