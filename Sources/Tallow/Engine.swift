@@ -9,6 +9,9 @@ final class Engine {
   var settings: Settings {
     didSet {
       Preferences.save(settings)
+      // New settings can move us into another part of the day. That isn't the day moving on,
+      // so it doesn't take a fast transition's fade.
+      target = schedule.target(at: .now)
       update(over: 0.15)
     }
   }
@@ -18,11 +21,10 @@ final class Engine {
       update(over: 1)
     }
   }
-  private(set) var effect: Effect?
-  private(set) var movieUntil: Date?
-  private(set) var pausedUntil: Date?
-  /// Which timed pause is on, so the popover can show it as chosen.
-  private(set) var timedPause: TimedPause?
+  /// The effect someone chose, with Movie's end.
+  private(set) var chosenEffect: Chosen<Effect>?
+  /// The timed pause someone chose, with its end.
+  private(set) var chosenPause: Chosen<TimedPause>?
   private(set) var pausedApps: Set<String> = Preferences.pausedApps()
   /// The app someone was last using: clicking the menu bar doesn't change it.
   private(set) var lastApp: NSRunningApplication?
@@ -56,12 +58,18 @@ final class Engine {
   /// What stands between the schedule and the screen; TallowCore decides what that shows.
   var overrides: Overrides {
     Overrides(
-      enabled: enabled, pausedUntil: pausedUntil,
+      enabled: enabled, pausedUntil: chosenPause?.until,
       pausedApp: isPausedForLastApp
         ? lastApp.map { $0.localizedName ?? $0.bundleIdentifier ?? "" } : nil,
-      fullScreen: settings.pauseInFullScreen && fullScreen, effect: effect,
-      movieUntil: movieUntil)
+      fullScreen: settings.pauseInFullScreen && fullScreen, effect: chosenEffect?.kind,
+      movieUntil: chosenEffect?.until)
   }
+
+  /// The effect on now. One whose time is up is over, even before the engine clears it.
+  var effect: Effect? { chosenEffect?.current(at: .now) }
+
+  /// The timed pause on now, so the popover can show it as chosen.
+  var timedPause: TimedPause? { chosenPause?.current(at: .now) }
 
   var pauseReason: String? {
     switch overrides.pauseReason(at: .now) {
@@ -86,14 +94,20 @@ final class Engine {
     switch effect {
     case .darkroom: return "Darkroom"
     case .grayscale: return "Grayscale"
-    case .movie: return movieUntil.map { "Movie until \($0.clockTime)" } ?? "Movie"
+    case .movie: return chosenEffect?.until.map { "Movie until \($0.clockTime)" } ?? "Movie"
     }
   }
 
-  /// Starts `effect`, or ends it if it's the one showing.
+  /// Starts `effect`, or ends it if it's the one showing. Off, Tallow takes no effect or
+  /// pause: the popover dims those buttons, and the shortcuts do nothing.
   func toggle(_ effect: Effect) {
-    self.effect = self.effect == effect ? nil : effect
-    movieUntil = self.effect == .movie ? .now.addingTimeInterval(Effect.movieLength) : nil
+    guard enabled else { return }
+    chosenEffect =
+      self.effect == effect
+      ? nil
+      : Chosen(
+        kind: effect,
+        until: effect == .movie ? .now.addingTimeInterval(Effect.movieLength) : nil)
     applyGray()
     update(over: 1)
   }
@@ -109,25 +123,23 @@ final class Engine {
 
   func stop() {
     timer?.invalidate()
-    effect = nil
+    chosenEffect = nil
     applyGray()
     GammaTables.restore()
   }
 
   /// Pauses for an hour or until sunrise, or resumes with nil.
   func pause(_ kind: TimedPause?) {
-    timedPause = kind
-    switch kind {
-    case .hour: pausedUntil = .now.addingTimeInterval(3600)
-    case .sunrise: pausedUntil = nextSunrise()
-    case nil: pausedUntil = nil
+    guard enabled else { return }
+    chosenPause = kind.map {
+      Chosen(kind: $0, until: $0 == .hour ? .now.addingTimeInterval(3600) : nextSunrise())
     }
     update(over: 1)
   }
 
   /// Pauses for an hour, or resumes if paused.
   func togglePause() {
-    pause(pausedUntil == nil ? .hour : nil)
+    pause(timedPause == nil ? .hour : nil)
   }
 
   /// Warms (negative) or cools the color of the part of the day we're in.
@@ -166,14 +178,8 @@ final class Engine {
 
   /// Ends a pause or a film whose time is up.
   private func expire() {
-    if let until = pausedUntil, until <= .now {
-      pausedUntil = nil
-      timedPause = nil
-    }
-    if let until = movieUntil, until <= .now {
-      movieUntil = nil
-      effect = nil
-    }
+    if let chosenPause, chosenPause.current(at: .now) == nil { self.chosenPause = nil }
+    if let chosenEffect, chosenEffect.current(at: .now) == nil { self.chosenEffect = nil }
   }
 
   /// Dark from sunset, Light from the morning. It changes only when day turns to night or back,
@@ -197,17 +203,24 @@ final class Engine {
     if step.owned != Preferences.grayscaleOwned { Preferences.grayscaleOwned = step.owned }
   }
 
-  /// Recomputes the target and fades to it over `duration`.
+  /// Recomputes the target and fades to it over `duration`. Whoever notices the day move on, a
+  /// tick, a wake or a switch of apps, fast transitions take their full fade; and a fade already
+  /// on its way to the color carries on.
   private func update(over duration: TimeInterval) {
+    let before = target.phase
     target = schedule.target(at: .now)
     expire()
     followAppearance()
     let to = screen.kelvin
+    let stepped = settings.fastTransitions && target.phase != before
+    if !stepped, let f = fade, abs(f.to - to) < Self.step { return }
     if abs(to - shown) < Self.step {
       fade = nil
       settle()
     } else {
-      fade = Fade(from: shown, to: to, start: .now, duration: duration)
+      fade = Fade(
+        from: shown, to: to, start: .now,
+        duration: stepped ? max(duration, Self.fastTransition) : duration)
       advance()
     }
   }
@@ -235,13 +248,7 @@ final class Engine {
 
   private func tick() {
     if fade != nil { return advance() }
-    let before = target.phase
-    target = schedule.target(at: .now)
-    expire()
-    followAppearance()
-    if abs(screen.kelvin - shown) < Self.step { return settle() }
-    let stepped = settings.fastTransitions && target.phase != before
-    update(over: stepped ? Self.fastTransition : 2)
+    update(over: 2)
   }
 
   private func arm(after seconds: TimeInterval) {
@@ -354,6 +361,18 @@ final class Engine {
 
   enum TimedPause {
     case hour, sunrise
+  }
+
+  /// A pause or an effect someone chose, and when it ends by itself, if it does.
+  struct Chosen<Kind: Equatable> {
+    var kind: Kind
+    var until: Date?
+
+    /// The choice, unless its time is up.
+    func current(at now: Date) -> Kind? {
+      if let until, until <= now { return nil }
+      return kind
+    }
   }
 
   private struct Fade {

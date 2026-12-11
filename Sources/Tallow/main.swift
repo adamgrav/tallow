@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   private var settingsWindow: NSWindow?
   private var icon: MenuIcon?
   private var iconTimer: Timer?
+  /// Whether the shortcuts are registered; nil before the first time.
+  private var shortcutsOn: Bool?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // Quit and logout restore the displays below; so does a plain `kill`. Handled on the main
@@ -51,8 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     ]
   }
 
-  private func applyShortcuts() {
-    if engine.settings.shortcuts {
+  private func applyShortcuts(_ on: Bool) {
+    if on {
       engine.takenShortcuts = hotKeys.register(Self.shortcuts(for: engine))
     } else {
       hotKeys.unregister()
@@ -61,14 +63,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   }
 
   /// Registers or drops the shortcuts whenever the setting changes. Observation reports one
-  /// change at a time, so this re-arms itself.
+  /// change at a time, so this re-arms itself; and it reports a change to any setting, so this
+  /// acts only when this one flips.
   private func followShortcutsSetting() {
-    applyShortcuts()
-    withObservationTracking {
-      _ = engine.settings.shortcuts
+    let on = withObservationTracking {
+      engine.settings.shortcuts
     } onChange: { [weak self] in
       Task { @MainActor in self?.followShortcutsSetting() }
     }
+    guard on != shortcutsOn else { return }
+    shortcutsOn = on
+    applyShortcuts(on)
   }
 
   /// Redraws the menu-bar icon when what it shows changes: on any change Observation reports,
