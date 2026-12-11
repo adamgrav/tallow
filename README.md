@@ -26,7 +26,7 @@ Tallow sits idle almost all the time. It checks the schedule twice a minute and 
 |---|---|---|
 | Memory, idle after launch | 12 MB | 23 MB |
 | CPU, idle | 0% | 0% |
-| App size | 1.3 MB | 5.5 MB |
+| App size | 1.6 MB | 5.5 MB |
 
 Opening the popover or settings loads SwiftUI, which brings Tallow to around 30 MB until it quits.
 

@@ -9,13 +9,24 @@ default:
 build:
     swift build
 
+# Render App/AppIcon.svg into .build/AppIcon.icns
+icon:
+    rm -rf .build/AppIcon.iconset
+    mkdir -p .build/AppIcon.iconset
+    for size in 16 32 128 256 512; do \
+      rsvg-convert -w "$size" -h "$size" App/AppIcon.svg -o ".build/AppIcon.iconset/icon_${size}x${size}.png"; \
+      rsvg-convert -w "$((size * 2))" -h "$((size * 2))" App/AppIcon.svg -o ".build/AppIcon.iconset/icon_${size}x${size}@2x.png"; \
+    done
+    /usr/bin/iconutil -c icns .build/AppIcon.iconset -o .build/AppIcon.icns
+
 # Build Tallow.app into .build
-app:
+app: icon
     swift build -c release --product Tallow
     rm -rf .build/Tallow.app
-    mkdir -p .build/Tallow.app/Contents/MacOS
+    mkdir -p .build/Tallow.app/Contents/MacOS .build/Tallow.app/Contents/Resources
     cp "$(swift build -c release --show-bin-path)/Tallow" .build/Tallow.app/Contents/MacOS/
     cp App/Info.plist .build/Tallow.app/Contents/
+    cp .build/AppIcon.icns .build/Tallow.app/Contents/Resources/
     /usr/bin/codesign --force --sign "${TALLOW_SIGNING_IDENTITY:--}" .build/Tallow.app
 
 # Build and open Tallow.app, quitting a running copy first

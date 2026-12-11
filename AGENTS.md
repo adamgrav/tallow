@@ -16,7 +16,7 @@ Tallow warms a Mac's screen after sunset: an open-source replacement for f.lux, 
 - `Sources/TallowCore/`: everything that doesn't touch the system: color temperature, the sun, the schedule, transfer tables, `Overrides`, which decides what being off, a pause or an effect puts on screen, and `MenuIcon`, the sun curve the menu bar shows. Deterministic and tested.
 - `Sources/TallowDisplay/`: reading, writing and restoring the displays' transfer tables.
 - `Sources/Tallow/`: the app. `Engine` keeps the displays at the schedule's color, fades between colors and reapplies after wake or a display change; `MenuIconImage` draws the menu-bar icon; `PopoverView`, `SunCurve` and `WarmthSlider` make the popover, and `SettingsView` the settings window; `Preferences` stores settings and imports f.lux's once.
-- `App/Info.plist`: the bundle's plist. `just app` builds `.build/Tallow.app`, signed ad hoc unless `TALLOW_SIGNING_IDENTITY` names an identity, set in the environment or an untracked `.env`; `just run` also opens it; `just run-visible` opens it with a Dock icon, so computer-use tools, which only see regular apps, can find it.
+- `App/Info.plist`: the bundle's plist. `App/AppIcon.svg`: the app icon, the menu bar's sun curve at dusk; `just icon` renders it to `AppIcon.icns` with `rsvg-convert` and `iconutil`, and `just app` bundles it. `just app` builds `.build/Tallow.app`, signed ad hoc unless `TALLOW_SIGNING_IDENTITY` names an identity, set in the environment or an untracked `.env`; `just run` also opens it; `just run-visible` opens it with a Dock icon, so computer-use tools, which only see regular apps, can find it.
 
 ## Code
 
