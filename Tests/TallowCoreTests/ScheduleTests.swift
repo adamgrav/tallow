@@ -73,6 +73,14 @@ import Testing
     #expect(late.nextWake(after: at("23:00", day: "2026-12-11")) == at("09:00", day: saturday))
   }
 
+  @Test func knowsMorningFromEvening() {
+    #expect(schedule().sunIsRising(at: at("07:00")))
+    #expect(!schedule().sunIsRising(at: at("18:00")))
+    let clock = schedule { $0.location = nil }
+    #expect(clock.sunIsRising(at: at("06:00")))
+    #expect(!clock.sunIsRising(at: at("20:00")))
+  }
+
   @Test func usesTheClockWithoutAPlace() {
     let s = schedule { $0.location = nil }
     #expect(s.target(at: at("12:00")).kelvin == 6500)
@@ -88,6 +96,17 @@ import Testing
     #expect(settings.wake == 420)
     #expect(settings.bedtime == Settings().bedtime)
     #expect(settings.location == nil)
+  }
+
+  @Test func aBadValueKeepsItsDefaultAndTheRest() throws {
+    let saved = Data(
+      #"{"sunset": "warm", "wake": 420, "location": {"latitude": "north"}, "placeName": "Home"}"#
+        .utf8)
+    let settings = try JSONDecoder().decode(Settings.self, from: saved)
+    #expect(settings.sunset == Settings().sunset)
+    #expect(settings.wake == 420)
+    #expect(settings.location == nil)
+    #expect(settings.placeName == "Home")
   }
 
   @Test func roundTrips() throws {

@@ -26,25 +26,26 @@ public struct Settings: Codable, Equatable, Sendable {
 
   public init() {}
 
-  /// Missing keys keep their defaults, so settings saved by an older Tallow still load.
+  /// Missing keys, and values that don't read as their type, keep their defaults: settings saved
+  /// by an older Tallow still load, and one bad value doesn't cost the rest.
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
+    func value<T: Decodable>(_ key: CodingKeys) -> T? {
+      (try? c.decodeIfPresent(T.self, forKey: key)) ?? nil
+    }
     let d = Settings()
-    daytime = try c.decodeIfPresent(Double.self, forKey: .daytime) ?? d.daytime
-    sunset = try c.decodeIfPresent(Double.self, forKey: .sunset) ?? d.sunset
-    bedtime = try c.decodeIfPresent(Double.self, forKey: .bedtime) ?? d.bedtime
-    wake = try c.decodeIfPresent(Int.self, forKey: .wake) ?? d.wake
-    sleepInOnWeekends =
-      try c.decodeIfPresent(Bool.self, forKey: .sleepInOnWeekends) ?? d.sleepInOnWeekends
-    fastTransitions =
-      try c.decodeIfPresent(Bool.self, forKey: .fastTransitions) ?? d.fastTransitions
-    pauseInFullScreen =
-      try c.decodeIfPresent(Bool.self, forKey: .pauseInFullScreen) ?? d.pauseInFullScreen
-    shortcuts = try c.decodeIfPresent(Bool.self, forKey: .shortcuts) ?? d.shortcuts
-    darkAtNight = try c.decodeIfPresent(Bool.self, forKey: .darkAtNight) ?? d.darkAtNight
-    location = try c.decodeIfPresent(Coordinate.self, forKey: .location)
-    placeName = try c.decodeIfPresent(String.self, forKey: .placeName)
-    placeSource = try? c.decodeIfPresent(PlaceSource.self, forKey: .placeSource)
+    daytime = value(.daytime) ?? d.daytime
+    sunset = value(.sunset) ?? d.sunset
+    bedtime = value(.bedtime) ?? d.bedtime
+    wake = value(.wake) ?? d.wake
+    sleepInOnWeekends = value(.sleepInOnWeekends) ?? d.sleepInOnWeekends
+    fastTransitions = value(.fastTransitions) ?? d.fastTransitions
+    pauseInFullScreen = value(.pauseInFullScreen) ?? d.pauseInFullScreen
+    shortcuts = value(.shortcuts) ?? d.shortcuts
+    darkAtNight = value(.darkAtNight) ?? d.darkAtNight
+    location = value(.location)
+    placeName = value(.placeName)
+    placeSource = value(.placeSource)
   }
 }
 
@@ -190,6 +191,12 @@ extension Schedule {
   public func dayStart(for date: Date) -> Date {
     let six = calendar.date(bySettingHour: 6, minute: 0, second: 0, of: date) ?? date
     return six <= date ? six : calendar.date(byAdding: .day, value: -1, to: six) ?? six
+  }
+
+  /// Whether the sun is climbing: before noon, so a night that's still dark after waking is
+  /// morning rather than evening.
+  public func sunIsRising(at date: Date) -> Bool {
+    elevation(at: date.addingTimeInterval(600)) > elevation(at: date)
   }
 
   /// The sun's elevation in degrees; without a place, a sun that rises at 07:00 and sets at 19:00.

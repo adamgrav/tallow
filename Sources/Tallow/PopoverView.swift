@@ -160,6 +160,10 @@ struct PopoverView: View {
       }
       return "Daytime"
     case .sunset:
+      // Waking before the sun comes back to the sunset color until it rises.
+      if schedule.sunIsRising(at: .now) {
+        return "Before sunrise · sunrise at \(time(engine.nextSunrise()))"
+      }
       // Bedtime fades in over an hour and takes over halfway, so it can have begun already.
       let bedtime = schedule.bedtimeStart(after: .now)
       return bedtime > .now ? "Sunset · bedtime at \(time(bedtime))" : "Sunset · fading to bedtime"

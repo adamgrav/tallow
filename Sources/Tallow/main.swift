@@ -6,7 +6,7 @@ import TallowDisplay
 
 /// A menu-bar icon that opens the popover; the engine does the rest.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
   let engine = Engine(settings: Preferences.load())
   private var statusItem: NSStatusItem?
   private let popover = NSPopover()
@@ -130,6 +130,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     popover.contentViewController = nil
   }
 
+  /// Like the popover, the settings window's views exist only while it's open.
+  func windowWillClose(_ notification: Notification) {
+    settingsWindow = nil
+  }
+
   private func openSettings() {
     popover.performClose(nil)
     if settingsWindow == nil {
@@ -142,12 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
       window.appearance = NSAppearance(named: .darkAqua)
       window.isReleasedWhenClosed = false
       window.center()
-      // Like the popover, the window's views exist only while it's open.
-      NotificationCenter.default.addObserver(
-        forName: NSWindow.willCloseNotification, object: window, queue: .main
-      ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.settingsWindow = nil }
-      }
+      window.delegate = self
       settingsWindow = window
     }
     NSApp.activate()
