@@ -3,7 +3,7 @@
 Tallow warms your Mac's screen after sunset and keeps it warm until you wake up. It's an open-source replacement for f.lux: a small native menu-bar app with no account, no ads and no telemetry.
 
 <p align="center">
-  <img src="docs/popover.png" alt="Tallow's popover: the color now, today's sun curve, and buttons to pause or start an effect" width="275">
+  <img src="docs/popover.png" alt="Tallow at sunset with the current screen temperature, today's sun curve, pause controls and effects" width="275">
   &nbsp;
   <img src="docs/settings.png" alt="Tallow's settings: daytime, sunset and bedtime colors, wake time, location and shortcuts" width="480">
 </p>
@@ -11,6 +11,7 @@ Tallow warms your Mac's screen after sunset and keeps it warm until you wake up.
 ## What it does
 
 - **Follows the sun.** Daytime, sunset and bedtime each have their own color. The screen warms as the sun goes down, warms further an hour before bedtime, and cools again when you wake.
+- **Tracks daylight.** The menu bar icon changes from sun to crescent moon. Click it to see the sky shift from blue through orange to deep indigo above the day's warmth schedule.
 - **Plans around your wake time.** Bedtime is worked out from when you get up, with an optional sleep-in on weekends.
 - **Pauses when you need true color:** for an hour, until sunrise, whenever a chosen app is in front, or in full-screen apps.
 - **Effects:** Darkroom (red on black), Movie (a gentler warmth for two and a half hours) and Grayscale.
@@ -25,10 +26,10 @@ Tallow sits idle almost all the time. It checks the schedule twice a minute and 
 | | Tallow | f.lux |
 |---|---|---|
 | Memory, idle after launch | 12 MB | 23 MB |
-| CPU, idle | 0% | 0% |
-| App size | 1.6 MB | 5.5 MB |
+| CPU, idle | Under 0.1% | 0% |
+| App size | 1.7 MB | 5.5 MB |
 
-Opening the popover or settings loads SwiftUI, which brings Tallow to around 30 MB until it quits.
+After opening and closing the popover, Tallow used about 32 MB at idle on the test Mac. The sky updates once a minute while the popover is open.
 
 ## Privacy
 

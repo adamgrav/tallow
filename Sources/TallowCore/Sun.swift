@@ -43,15 +43,21 @@ public enum Sun {
     return noon
   }
 
-  /// Sunrise and sunset on the local day holding `date`; nil where the sun doesn't cross
-  /// the horizon that day, in polar night or midnight sun.
+  /// The morning crossing can exist without an evening one as midnight sun begins.
+  static func sunrise(before noon: Date, at place: Coordinate) -> Date? {
+    let start = noon.addingTimeInterval(-43_200)
+    guard elevation(at: start, at: place) < horizon else { return nil }
+    return crossing({ elevation(at: $0, at: place) - horizon }, from: start, to: noon)
+  }
+
+  /// Both crossings on the local day holding `date`, or nil if either is missing.
   public static func riseAndSet(
     on date: Date, at place: Coordinate, calendar: Calendar
   ) -> (rise: Date, set: Date)? {
     let noon = noon(on: date, at: place, calendar: calendar)
     let above = { (t: Date) in elevation(at: t, at: place) - horizon }
     guard
-      let rise = crossing(above, from: noon.addingTimeInterval(-43_200), to: noon),
+      let rise = sunrise(before: noon, at: place),
       let set = crossing(above, from: noon, to: noon.addingTimeInterval(43_200))
     else { return nil }
     return (rise, set)

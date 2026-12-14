@@ -11,8 +11,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
   private var statusItem: NSStatusItem?
   private let popover = NSPopover()
   private var settingsWindow: NSWindow?
-  private var icon: MenuIcon?
-  private var iconTimer: Timer?
   /// Whether the shortcuts are registered; nil before the first time.
   private var shortcutsOn: Bool?
 
@@ -32,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     statusItem = item
 
     popover.behavior = .transient
+    popover.hasFullSizeContent = true
     popover.appearance = NSAppearance(named: .darkAqua)
     popover.delegate = self
     engine.start()
@@ -76,34 +75,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     applyShortcuts(on)
   }
 
-  /// Redraws the menu-bar icon when what it shows changes: on any change Observation reports,
-  /// and when the dot's next step comes round. Observation reports one change at a time, so
-  /// this re-arms itself.
+  /// The engine checks the sky on its schedule tick, so the icon needs no timer of its own.
   private func followIcon() {
-    withObservationTracking {
-      refreshIcon()
+    let icon = withObservationTracking {
+      engine.menuIcon
     } onChange: { [weak self] in
       Task { @MainActor in self?.followIcon() }
     }
-  }
-
-  private func refreshIcon() {
-    let schedule = engine.schedule
-    let now = Date.now
-    let icon = MenuIcon(schedule, engine.overrides, at: now)
-    iconTimer?.invalidate()
-    let timer = Timer(
-      fire: MenuIcon.nextStep(after: now, in: schedule), interval: 0, repeats: false
-    ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.refreshIcon() }
-    }
-    timer.tolerance = 30
-    RunLoop.main.add(timer, forMode: .common)
-    iconTimer = timer
-    guard icon != self.icon, let button = statusItem?.button else { return }
-    self.icon = icon
-    button.image = icon.image
-    button.appearsDisabled = icon.dimmed
+    statusItem?.button?.image = icon.image
+    statusItem?.button?.appearsDisabled = icon.dimmed
   }
 
   func applicationWillTerminate(_ notification: Notification) {
@@ -114,16 +94,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     guard let button = statusItem?.button else { return }
     if popover.isShown { return popover.performClose(nil) }
     // Built on opening and dropped on closing, so an idle Tallow holds no view.
-    popover.contentViewController = NSHostingController(
+    let host = NSHostingController(
       rootView: PopoverView(
         engine: engine, openSettings: { [weak self] in self?.openSettings() },
         quit: { NSApp.terminate(nil) }))
+    // Full-size content positions the arrow using the view's initial frame.
+    host.view.setFrameSize(host.view.fittingSize)
+    popover.contentViewController = host
     // Active, so the popover's controls draw as usable rather than dimmed.
     NSApp.activate()
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    // Re-anchor once AppKit has added the popover's safe area.
+    popover.positioningRect = button.bounds
     // Activating alone can leave the popover's window not key, and its controls dimmed until
     // the first click.
-    popover.contentViewController?.view.window?.makeKey()
+    host.view.window?.makeKey()
   }
 
   func popoverDidClose(_ notification: Notification) {

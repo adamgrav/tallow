@@ -85,6 +85,36 @@ import Testing
     let s = schedule { $0.location = nil }
     #expect(s.target(at: at("12:00")).kelvin == 6500)
     #expect(s.target(at: at("20:00")).kelvin == 3400)
+    #expect(s.nextSunrise(after: at("06:59")) == at("07:00"))
+    #expect(s.nextSunrise(after: at("07:00")) == at("07:00", day: "2026-12-10"))
+  }
+
+  @Test func sunriseMovesToTomorrowOnlyAfterTodaysCrossing() throws {
+    let s = schedule()
+    let rise = try #require(s.nextSunrise(after: at("07:00")))
+    #expect(rise > at("08:30") && rise < at("09:00"))
+    let next = try #require(s.nextSunrise(after: rise))
+    #expect(calendar.isDate(next, inSameDayAs: at("09:00", day: "2026-12-10")))
+  }
+
+  @Test func lastSunriseBeforeMidnightSunNeedsNoMatchingSunset() throws {
+    let s = schedule { $0.location = Coordinate(latitude: 69.6492, longitude: 18.9553) }
+    let midnight = at("00:00", day: "2026-05-18")
+    let rise = try #require(s.nextSunrise(after: midnight))
+    #expect(rise > midnight && rise < midnight.addingTimeInterval(3600))
+    #expect(s.nextSunrise(after: rise) == nil)
+  }
+
+  @Test func theSkyStillFollowsTheSunWhenItNeverCrossesTheHorizon() {
+    let s = schedule { $0.location = Coordinate(latitude: 69.6492, longitude: 18.9553) }
+    let summer = at("00:45", day: "2026-06-21")
+    let winter = at("00:45", day: "2026-12-21")
+    #expect(s.nextSunrise(after: summer) == nil)
+    #expect(s.nextSunrise(after: winter) == nil)
+    #expect(Sky(elevation: s.elevation(at: summer)).night == 0)
+    #expect(MenuIcon(s, Overrides(), at: winter).symbol == .moon)
+    #expect(MenuIcon(s, Overrides(), at: at("12:00", day: "2026-12-21")).symbol == .horizon)
+    #expect(MenuIcon(s, Overrides(), at: at("12:00", day: "2026-06-21")).symbol == .sun)
   }
 }
 

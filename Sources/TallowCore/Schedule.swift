@@ -129,6 +129,22 @@ public struct Schedule: Sendable {
     return today > date ? today : wake(on: day(after: date, by: 1))
   }
 
+  /// A nearby sunrise for a pause. Only use the 07:00 fallback without a location.
+  /// During polar day or night there may be no sunrise for weeks.
+  public func nextSunrise(after date: Date) -> Date? {
+    guard let place = settings.location else {
+      return calendar.nextDate(
+        after: date, matching: DateComponents(hour: 7), matchingPolicy: .nextTime)
+    }
+    for offset in 0...2 {
+      let noon = Sun.noon(on: day(after: date, by: offset), at: place, calendar: calendar)
+      if noon > date, let rise = Sun.sunrise(before: noon, at: place), rise > date {
+        return rise
+      }
+    }
+    return nil
+  }
+
   /// When the bedtime color starts before the next wake.
   public func bedtimeStart(after date: Date) -> Date {
     nextWake(after: date).addingTimeInterval(-Self.bedtimeLead)
@@ -187,7 +203,7 @@ private func smoothstep(_ x: Double) -> Double {
 }
 
 extension Schedule {
-  /// The 06:00 on or before `date`, where the popover's and the menu bar's sun curves start.
+  /// The 06:00 on or before `date`, where the popover's sun curve starts.
   public func dayStart(for date: Date) -> Date {
     let six = calendar.date(bySettingHour: 6, minute: 0, second: 0, of: date) ?? date
     return six <= date ? six : calendar.date(byAdding: .day, value: -1, to: six) ?? six

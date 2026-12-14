@@ -13,15 +13,15 @@ Tallow warms a Mac's screen after sunset: an open-source replacement for f.lux, 
 
 ## Layout
 
-- `Sources/TallowCore/`: everything that doesn't touch the system: color temperature, the sun, the schedule, transfer tables, `Overrides`, which decides what being off, a pause or an effect puts on screen, and `MenuIcon`, the sun curve the menu bar shows. Deterministic and tested.
+- `Sources/TallowCore/`: everything that doesn't touch the system: color temperature, the sun, the schedule, transfer tables, `Overrides`, which decides what being off, a pause or an effect puts on screen, `Sky`, which maps solar elevation to the colors of the sky, and `MenuIcon`, which picks the sun, horizon, moon or pause symbol. Deterministic and tested.
 - `Sources/TallowDisplay/`: reading, writing and restoring the displays' transfer tables.
-- `Sources/Tallow/`: the app. `Engine` keeps the displays at the schedule's color, fades between colors and reapplies after wake or a display change; `MenuIconImage` draws the menu-bar icon; `PopoverView`, `SunCurve` and `WarmthSlider` make the popover, and `SettingsView` the settings window; `Preferences` stores settings and imports f.lux's once.
-- `App/Info.plist`: the bundle's plist. `App/AppIcon.svg`: the app icon, the menu bar's sun curve at dusk; `just icon` renders it to `AppIcon.icns` with `rsvg-convert` and `iconutil`, and `just app` bundles it. `just app` builds `.build/Tallow.app`, signed ad hoc unless `TALLOW_SIGNING_IDENTITY` names an identity, set in the environment or an untracked `.env`; `just run` also opens it; `just run-visible` opens it with a Dock icon, so computer-use tools, which only see regular apps, can find it.
+- `Sources/Tallow/`: the app. `Engine` keeps the displays at the schedule's color, fades between colors and reapplies after wake or a display change; `MenuIconImage` draws the menu-bar icon. `PopoverView` shows the temperature over a `Seascape`, with `SunCurve` and `WarmthSlider` below. `SettingsView` makes the settings window. `Preferences` stores settings and imports f.lux's once.
+- `App/Info.plist`: the bundle's plist. `App/AppIcon.svg`: the app icon, a sun curve at dusk; `just icon` renders it to `AppIcon.icns` with `rsvg-convert` and `iconutil`, and `just app` bundles it. `just app` builds `.build/Tallow.app`, signed ad hoc unless `TALLOW_SIGNING_IDENTITY` names an identity, set in the environment or an untracked `.env`; `just run` also opens it; `just run-visible` opens it with a Dock icon, so computer-use tools, which only see regular apps, can find it.
 
 ## Code
 
 - swift-format's defaults: two-space indents, 100 columns.
 - No SwiftUI macros (`@State`, `@Entry`, `@Previewable`): their compiler plugin ships only with Xcode, so the Nix toolchain can't expand them. Keep view state in `@Observable` models; Observation's macros come with the toolchain.
 - Work out color in linear light and step temperatures in mireds; transfer tables hold encoded values.
-- An idle Tallow should use no CPU and wake rarely: the engine checks the schedule twice a minute and runs a frame timer only while fading. The popover's views exist only while it's open.
+- An idle Tallow should use no CPU and wake rarely: the engine checks the schedule twice a minute and runs a frame timer only while fading. The menu icon follows the engine's schedule tick. The popover's views exist only while it's open. The sky uses the popover's minute timeline and stays independent of display fades.
 - f.lux was studied for behavior only: which system calls it makes and when. Don't port or paraphrase its code.

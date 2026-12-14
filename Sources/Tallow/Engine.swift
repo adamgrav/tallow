@@ -33,6 +33,8 @@ final class Engine {
   /// Shortcuts another app already holds, so ours couldn't be registered.
   var takenShortcuts: [String] = []
 
+  private(set) var menuIcon: MenuIcon
+
   /// The color on screen now, which trails `target` while fading.
   private(set) var shown = ColorTemperature.neutral
   private(set) var target = Target(kelvin: ColorTemperature.neutral, phase: .day)
@@ -51,6 +53,7 @@ final class Engine {
 
   init(settings: Settings) {
     self.settings = settings
+    menuIcon = MenuIcon(Schedule(settings: settings), Overrides(), at: .now)
   }
 
   var schedule: Schedule { Schedule(settings: settings) }
@@ -131,8 +134,13 @@ final class Engine {
   /// Pauses for an hour or until sunrise, or resumes with nil.
   func pause(_ kind: TimedPause?) {
     guard enabled else { return }
-    chosenPause = kind.map {
-      Chosen(kind: $0, until: $0 == .hour ? .now.addingTimeInterval(3600) : nextSunrise())
+    if let kind {
+      let now = Date.now
+      let until = kind == .hour ? now.addingTimeInterval(3600) : schedule.nextSunrise(after: now)
+      guard let until else { return }
+      chosenPause = Chosen(kind: kind, until: until)
+    } else {
+      chosenPause = nil
     }
     update(over: 1)
   }
@@ -152,24 +160,6 @@ final class Engine {
     if pausedApps.contains(id) { pausedApps.remove(id) } else { pausedApps.insert(id) }
     Preferences.savePausedApps(pausedApps)
     update(over: 1)
-  }
-
-  /// The next sunrise, or 07:00 without a place.
-  func nextSunrise() -> Date {
-    let calendar = Calendar.current
-    for offset in 0...2 {
-      let day = calendar.date(byAdding: .day, value: offset, to: .now) ?? .now
-      if let place = settings.location {
-        if let sun = Sun.riseAndSet(on: day, at: place, calendar: calendar), sun.rise > .now {
-          return sun.rise
-        }
-      } else if let seven = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: day),
-        seven > .now
-      {
-        return seven
-      }
-    }
-    return Date.now.addingTimeInterval(12 * 3600)
   }
 
   // MARK: Driving the displays
@@ -210,6 +200,8 @@ final class Engine {
     let before = target.phase
     target = schedule.target(at: .now)
     expire()
+    let icon = MenuIcon(schedule, overrides, at: .now)
+    if menuIcon != icon { menuIcon = icon }
     followAppearance()
     let to = screen.kelvin
     let stepped = settings.fastTransitions && target.phase != before

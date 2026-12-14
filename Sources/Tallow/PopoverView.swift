@@ -11,11 +11,12 @@ struct PopoverView: View {
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 60)) { context in
+      let sunrise = engine.schedule.nextSunrise(after: context.date)
       VStack(alignment: .leading, spacing: 16) {
-        header
+        header(at: context.date, sunrise: sunrise)
         VStack(spacing: 6) {
           SunCurve(schedule: engine.schedule, now: context.date)
-            .frame(height: 104)
+            .frame(height: 68)
           HStack {
             ForEach(["06", "12", "18", "00", "06"].indices, id: \.self) { i in
               if i > 0 { Spacer() }
@@ -27,7 +28,7 @@ struct PopoverView: View {
           .monospacedDigit()
         }
         warmth
-        pause
+        pause(sunrise: sunrise)
         effects
         Divider()
         HStack {
@@ -40,42 +41,37 @@ struct PopoverView: View {
         }
         .font(.callout)
       }
-      .padding(20)
+      .padding([.horizontal, .bottom], 20)
       .frame(width: 340)
     }
   }
 
-  private var header: some View {
-    HStack(alignment: .top) {
+  private func header(at date: Date, sunrise: Date?) -> some View {
+    let scene = Seascape(sky: Sky(elevation: engine.schedule.elevation(at: date)))
+    return HStack(alignment: .top) {
       VStack(alignment: .leading, spacing: 4) {
-        Text(status)
+        let label = status(sunrise: sunrise)
+        Text(label)
+          .help(label)
           .font(.callout)
-          .foregroundStyle(.secondary)
-        // Darkroom shows no color temperature, so the readout says what's on screen instead.
-        HStack(alignment: .firstTextBaseline, spacing: engine.shownEffect == .darkroom ? 8 : 2) {
-          if engine.shownEffect == .darkroom {
-            Text("Red")
-              .font(.system(size: 52, weight: .light))
-            Text("on black")
-              .font(.system(size: 26))
-              .foregroundStyle(.secondary)
-          } else {
-            Text(String(Int(engine.shown.rounded())))
-              .font(.system(size: 52, weight: .light))
-              .contentTransition(.numericText())
-            Text("K")
-              .font(.system(size: 26))
-              .foregroundStyle(.secondary)
-          }
-        }
-        .monospacedDigit()
+          .fontWeight(.medium)
+          .lineLimit(1)
+          .minimumScaleFactor(0.85)
+          .frame(maxWidth: 190, alignment: .leading)
+        Readout(engine: engine, ink: scene.ink)
       }
       Spacer()
       Toggle("Tallow", isOn: $engine.enabled)
         .toggleStyle(.switch)
         .labelsHidden()
-        .tint(Self.ember)
+        .tint(scene.sky.night < 0.2 ? Color(red: 0.35, green: 0.12, blue: 0.19) : Self.ember)
     }
+    .foregroundStyle(scene.ink)
+    .padding(20)
+    .frame(width: 340, height: 150, alignment: .top)
+    .background(scene.equatable())
+    .background(scene.air)
+    .padding(.horizontal, -20)
   }
 
   private var warmth: some View {
@@ -92,7 +88,7 @@ struct PopoverView: View {
     }
   }
 
-  private var pause: some View {
+  private func pause(sunrise: Date?) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       Text("Pause")
         .font(.callout)
@@ -105,10 +101,13 @@ struct PopoverView: View {
         choice("Until sunrise", on: engine.timedPause == .sunrise) {
           engine.pause(engine.timedPause == .sunrise ? nil : .sunrise)
         }
+        .disabled(sunrise == nil && engine.timedPause != .sunrise)
         if let app = engine.lastApp?.localizedName {
           choice("For \(app)", on: engine.isPausedForLastApp) {
             engine.togglePauseForLastApp()
           }
+          .layoutPriority(-1)
+          .help("For \(app)")
         }
       }
       .disabled(!engine.enabled)
@@ -146,7 +145,7 @@ struct PopoverView: View {
     }
   }
 
-  private var status: String {
+  private func status(sunrise: Date?) -> String {
     if let reason = engine.pauseReason { return reason }
     if let effect = engine.effectStatus { return effect }
     let time = { (d: Date) in d.clockTime }
@@ -162,13 +161,43 @@ struct PopoverView: View {
     case .sunset:
       // Waking before the sun comes back to the sunset color until it rises.
       if schedule.sunIsRising(at: .now) {
-        return "Before sunrise · sunrise at \(time(engine.nextSunrise()))"
+        guard let sunrise, schedule.calendar.isDate(sunrise, inSameDayAs: .now) else {
+          return "No sunrise today"
+        }
+        return "Sunrise at \(time(sunrise))"
       }
       // Bedtime fades in over an hour and takes over halfway, so it can have begun already.
       let bedtime = schedule.bedtimeStart(after: .now)
       return bedtime > .now ? "Sunset · bedtime at \(time(bedtime))" : "Sunset · fading to bedtime"
     case .bedtime: return "Bedtime · waking at \(time(schedule.nextWake(after: .now)))"
     }
+  }
+}
+
+/// Only the readout follows the frame-by-frame temperature during a fade.
+private struct Readout: View {
+  let engine: Engine
+  let ink: Color
+
+  var body: some View {
+    // Darkroom shows no color temperature, so the readout says what's on screen instead.
+    HStack(alignment: .firstTextBaseline, spacing: engine.shownEffect == .darkroom ? 8 : 2) {
+      if engine.shownEffect == .darkroom {
+        Text("Red")
+          .font(.system(size: 52, weight: .light))
+        Text("on black")
+          .font(.system(size: 19))
+          .foregroundStyle(ink.opacity(0.8))
+      } else {
+        Text(String(Int(engine.shown.rounded())))
+          .font(.system(size: 52, weight: .light))
+          .contentTransition(.numericText())
+        Text("K")
+          .font(.system(size: 26))
+          .foregroundStyle(ink.opacity(0.8))
+      }
+    }
+    .monospacedDigit()
   }
 }
 
