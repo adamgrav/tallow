@@ -2,7 +2,7 @@ import SwiftUI
 import TallowCore
 
 /// Countermatter's Tallow print, composed around the temperature on the left.
-/// All dimensions are in points in the popover's 340 × 150 header.
+/// The print fills the 340 × 150 header. Only the water's color continues below it.
 struct Seascape: View, Equatable {
   let sky: Sky
 
@@ -13,7 +13,13 @@ struct Seascape: View, Equatable {
       : blend((154, 210, 229), orange, sky.sunset)
   }
 
-  private var sea: Color { blend((96, 22, 32), (17, 13, 35), sky.night) }
+  private var sea: Color {
+    let dusk = (28.0, 25.0, 35.0)
+    return sky.night > 0
+      ? blend(dusk, (17, 13, 35), sky.night)
+      : blend((18, 34, 46), dusk, sky.sunset)
+  }
+
   private var gold: Color { blend((255, 205, 77), (249, 226, 194), sky.night) }
 
   /// Switch ink while the sky is darkening, keeping even the small status legible.
@@ -56,7 +62,30 @@ struct Seascape: View, Equatable {
       sun.fill(stripes, with: .color(air))
       water(in: context, reflection: x)
     }
+    .clipped()
+    .overlay(alignment: .bottom) { waterFade }
+    .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+
+  /// Fade the strokes into solid water at the header edge, then into the popover behind the
+  /// sun curve. Leave more of the moon's reflection visible at night.
+  private var waterFade: some View {
+    let above = 28 - 10 * sky.night
+    let below = 74 + 16 * sky.night
+    let edge = above / (above + below)
+    let color = sea
+    return LinearGradient(
+      stops: [
+        .init(color: color.opacity(0), location: 0),
+        .init(color: color, location: edge),
+        .init(color: color.opacity(0.36 + 0.12 * sky.night), location: edge + 0.42 * (1 - edge)),
+        .init(color: color.opacity(0), location: 1),
+      ],
+      startPoint: .top, endPoint: .bottom
+    )
+    .frame(height: above + below)
+    .offset(y: below)
   }
 
   private func skyDetails(in context: GraphicsContext) {
