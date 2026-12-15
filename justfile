@@ -14,8 +14,13 @@ icon:
     rm -rf .build/AppIcon.iconset
     mkdir -p .build/AppIcon.iconset
     for size in 16 32 128 256 512; do \
-      rsvg-convert -w "$size" -h "$size" App/AppIcon.svg -o ".build/AppIcon.iconset/icon_${size}x${size}.png"; \
-      rsvg-convert -w "$((size * 2))" -h "$((size * 2))" App/AppIcon.svg -o ".build/AppIcon.iconset/icon_${size}x${size}@2x.png"; \
+      for scale in 1 2; do \
+        pixels=$((size * scale)); \
+        case "$pixels" in 16) art=tiny ;; 32|64|128) art=small ;; *) art=large ;; esac; \
+        suffix=""; if (( scale == 2 )); then suffix="@2x"; fi; \
+        rsvg-convert -i "$art" -w "$pixels" -h "$pixels" App/AppIcon.svg \
+          -o ".build/AppIcon.iconset/icon_${size}x${size}${suffix}.png"; \
+      done; \
     done
     /usr/bin/iconutil -c icns .build/AppIcon.iconset -o .build/AppIcon.icns
 

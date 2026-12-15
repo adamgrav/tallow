@@ -1,24 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- The macOS app icon grid: an 824-point rounded square centred on a 1024 canvas; macOS adds
-       its own edge and shadow. The artwork is drawn on a 100-unit square. `just icon` renders
-       this to AppIcon.icns. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1024 1024">
+  <title>Headland — Tallow at sunset</title>
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1c2150"/>
-      <stop offset="0.55" stop-color="#8a3f6c"/>
-      <stop offset="1" stop-color="#f59a48"/>
-    </linearGradient>
-    <radialGradient id="glow">
-      <stop offset="0" stop-color="#ffe3a1" stop-opacity="0.9"/>
-      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
-    </radialGradient>
+    <!-- rsvg-convert -i measures even clipped strokes. Keep all geometry within this
+         canvas so every export preserves the square and its transparent margin. -->
+    <rect id="canvas" width="1024" height="1024" fill="none"/>
+    <clipPath id="tile"><rect width="256" height="256" rx="57.6"/></clipPath>
+
+    <!-- An 824-unit tile on the macOS icon grid. The coast inherits its line weight
+         from each size, and the two reflections echo the menu-bar icon. -->
+    <g id="sunset" clip-path="url(#tile)">
+      <rect width="256" height="256" fill="#fb4c22"/>
+      <circle cx="146" cy="132" r="90" fill="#ffd354"/>
+      <path fill="#601620" d="M0 154H256V256H0Z"/>
+      <rect x="80" y="171" width="132" height="16" rx="8" fill="#ffd354"/>
+      <rect x="108" y="203" width="76" height="16" rx="8" fill="#ffd354"/>
+      <path fill="#34122a" d="M0 164C48 164 62 224 143 256H0Z"/>
+      <path fill="none" stroke="#fb4c22" d="M-3 164C48 164 62 224 143 256"/>
+    </g>
+
+    <!-- At 16 pixels the cuts would be less than a pixel wide. -->
+    <g id="tiny">
+      <use xlink:href="#canvas"/>
+      <g transform="scale(64)">
+        <rect x="1" y="1" width="14" height="14" rx="3.15" fill="#fb4c22"/>
+        <circle cx="9" cy="7.5" r="5" fill="#ffd354"/>
+        <path fill="#601620" d="M1 9H15V11.85Q15 15 11.85 15H4.15Q1 15 1 11.85Z"/>
+        <path fill="none" stroke="#ffd354" stroke-linecap="round" d="M5.5 10.5H12.5 M7.5 12.5H10.5"/>
+      </g>
+    </g>
+    <g id="small">
+      <use xlink:href="#canvas"/>
+      <g transform="translate(100 100) scale(3.21875)">
+        <use xlink:href="#sunset" stroke-width="7"/>
+        <path fill="#fb4c22" d="M54 111H238V121H54Z M54 132H238V144H54Z"/>
+      </g>
+    </g>
   </defs>
-  <g transform="translate(100 100) scale(8.24)">
-    <rect width="100" height="100" rx="22.5" fill="url(#sky)"/>
-    <!-- The sun's path over a day, as in the menu bar, with the sun going down it at dusk. -->
-    <path d="M12 72 C30 72 34 26 50 26 S70 72 88 72" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="4.5" stroke-linecap="round"/>
-    <circle cx="71" cy="57" r="16" fill="url(#glow)"/>
-    <circle cx="71" cy="57" r="8.5" fill="#8a3f6c"/>
-    <circle cx="71" cy="57" r="6.5" fill="#ffd57e"/>
+
+  <g id="large">
+    <use xlink:href="#canvas"/>
+    <g transform="translate(100 100) scale(3.21875)">
+      <use xlink:href="#sunset" stroke-width="4"/>
+      <path fill="#fb4c22" d="M54 111H238V119H54Z M54 132H238V142H54Z"/>
+      <path fill="#601620" d="M32 52Q41 51 46 58Q50 46 63 45Q52 49 48 65H45Q40 56 32 52
+        M62 36Q68 35 73 40Q77 32 85 31Q77 35 74 46H72Q69 40 62 36"/>
+    </g>
   </g>
 </svg>
