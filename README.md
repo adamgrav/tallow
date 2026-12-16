@@ -21,15 +21,13 @@ Tallow warms your Mac's screen after sunset and keeps it warm until you wake up.
 
 ## Light on your Mac
 
-Tallow sits idle almost all the time. It checks the schedule twice a minute and runs a frame timer only while fading between colors.
+Tallow sits idle almost all the time. It checks the schedule twice a minute and runs a frame timer only while fading between colors. The sky updates once a minute while the popover is open.
 
 | | Tallow | f.lux |
 |---|---|---|
-| Memory, idle after launch | 12 MB | 23 MB |
+| Memory, idle after launch | 13 MB | 23 MB |
 | CPU, idle | Under 0.1% | 0% |
-| App size | 1.7 MB | 5.5 MB |
-
-After opening and closing the popover, Tallow used about 32 MB at idle on the test Mac. The sky updates once a minute while the popover is open.
+| App size, uncompressed | 1.6 MB | 5.5 MB |
 
 ## Privacy
 
