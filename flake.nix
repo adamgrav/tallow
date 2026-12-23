@@ -2,7 +2,7 @@
   description = "Tallow: warm your Mac's screen after sunset";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
 
     git-hooks = {
       url = "github:cachix/git-hooks.nix";
